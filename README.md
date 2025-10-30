@@ -1,39 +1,27 @@
-# Roadmap FE Starter (React + Ant Design + Vite)
+# Roadmap FE(React + Ant Design + Vite)
 
-## Bắt đầu nhanh
+## 1. Cấu hình môi trường (.env)
 
-Cài đặt và khởi chạy dự án:
+Khi clone project mới, có thể copy file mẫu và tự cấu hình về máy mình:
+
+```bash
+cp .env.example .env
+```
+
+Sau đó, điền cổng backend phù hợp vào `VITE_API_URL`, ví dụ:
+
+```
+VITE_API_URL=http://localhost:7000
+```
+
+## 2. Cài đặt và Khởi chạy:
 
 ```bash
 npm install
 npm run dev
 ```
 
-## ENV
-
-Sao chép và tạo file .env từ file mẫu:
-
-```
-cp .env.example .env
-```
-
-Sau đó, bạn có thể điều chỉnh giá trị API nếu cần (mặc định đang là cổng 7000):
-
-```
-VITE_API_URL=http://localhost:7000
-```
-
-## Cấu trúc thư mục
-
-- `src/layouts`: App shell (Header, Sidebar, Content)
-- `src/pages`: Route-level pages
-- `src/components`: Reusable UI (with AntD wrappers)
-- `src/api/http.ts`: Axios client
-- `src/lib`: theme & router
-
-## FE Setup Guide
-
-### Lint & Format
+## 3. Công cụ Chất lượng Code (ESLint & Prettier)
 
 Project đã được cấu hình sẵn để kiểm tra và định dạng code tự động.
 
@@ -46,33 +34,22 @@ Project đã được cấu hình sẵn để kiểm tra và định dạng code
 
 1. Mở tab Extensions (`Ctrl + Shift + X`)
 2. Cài 2 extension:
-   - Prettier – Code Formatter (`esbenp.prettier-vscode`)
-   - ESLint (`dbaeumer.vscode-eslint`)
+    - Prettier – Code Formatter (`esbenp.prettier-vscode`)
+    - ESLint (`dbaeumer.vscode-eslint`)
 3. Reload VS Code sau khi cài
 
 **Cách sử dụng:**
 
 - Khi lưu file (`Ctrl + S`), VS Code sẽ tự động:
-  - Format code bằng Prettier
-  - Fix lỗi cơ bản bằng ESLint
+    - Format code bằng Prettier
+    - Fix lỗi cơ bản bằng ESLint
 - Có thể kiểm tra toàn bộ dự án:
-
   ```bash
   npm run lint
   ```
 
 ## **Lưu ý quan trọng:**
 
-- ❌ Không commit file .env (đã được ignore trong .gitignore)
-- ✅ Khi clone project mới, chỉ cần chạy:
+- Không commit file .env
+- Khi muốn thay đổi code, cần tạo nhánh mới từ nhánh dev.
 
-```bash
-cp .env.example .env
-```
-
-Sau đó, điền cổng
-
-```bash
-npm install
-npm run dev
-```
