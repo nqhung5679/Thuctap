@@ -72,3 +72,8 @@ Project đã được cấu hình sẵn để kiểm tra và định dạng code
 - Không commit file .env
 - Khi muốn thay đổi code, cần tạo nhánh mới từ nhánh dev.
 
+## CICD
+
+Runner CICD sẽ:
+* Dùng `npm run build` để kiểm tra bản build.
+* Dùng `docker-compose --profile prod up -d --build` để dựng production.
