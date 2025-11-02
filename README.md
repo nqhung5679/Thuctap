@@ -8,18 +8,37 @@ Khi clone project mới, có thể copy file mẫu và tự cấu hình về má
 cp .env.example .env
 ```
 
-Sau đó, điền cổng backend phù hợp vào `VITE_API_URL`, ví dụ:
+Sau đó, điền các biến môi trường cần thiết:
 
 ```
 VITE_API_URL=http://localhost:7000
+PUBLISH_NET=your-docker-network-name  # Chỉ cần cho production deployment
 ```
 
 ## 2. Cài đặt và Khởi chạy:
+
+### Chạy bằng npm (Local)
 
 ```bash
 npm install
 npm run dev
 ```
+
+### Chạy bằng Docker
+
+**Development mode** (với hot reload):
+```bash
+docker-compose --profile dev up
+```
+
+**Production mode** (build tối ưu với nginx, kết nối với reverse proxy):
+```bash
+docker-compose --profile prod up
+```
+
+Sau khi chạy:
+- Development: mở http://localhost:5173
+- Production: Truy cập qua reverse proxy (không map port trực tiếp, sử dụng Docker network từ `PUBLISH_NET`)
 
 ## 3. Công cụ Chất lượng Code (ESLint & Prettier)
 

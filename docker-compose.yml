@@ -1,6 +1,13 @@
+networks:
+  publish:
+    external: true
+    name: ${PUBLISH_NET}
+
 services:
   # Development service
   dev:
+    profiles:
+      - dev
     build:
       context: .
       target: development
@@ -11,17 +18,15 @@ services:
       - /app/node_modules
     environment:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:7000}
-    profiles:
-      - dev
 
   # Production service
   prod:
+    profiles:
+      - prod
     build:
       context: .
       target: production
-    ports:
-      - "80:80"
     environment:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:7000}
-    profiles:
-      - prod
+    networks:
+      - publish
