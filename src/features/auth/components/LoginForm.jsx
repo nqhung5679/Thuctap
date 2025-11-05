@@ -18,14 +18,14 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
     setLoading(true)
     try {
       const response = await login(values)
-      message.success('Đăng nhập thành công!')
+      message.success('Login successful!')
       
       // Call success callback if provided
       if (onSuccess) {
         onSuccess(response)
       }
     } catch (error) {
-      const errorMessage = error?.data?.message || error?.message || 'Đăng nhập thất bại. Vui lòng thử lại!'
+      const errorMessage = error?.data?.message || error?.message || 'Login failed. Please try again!'
       message.error(errorMessage)
       
       // Call error callback if provided
@@ -51,12 +51,12 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
           callback: async (response) => {
             try {
               const result = await loginWithGoogle(response.credential)
-              message.success('Đăng nhập với Google thành công!')
+              message.success('Google login successful!')
               if (onSuccess) {
                 onSuccess(result)
               }
             } catch (error) {
-              message.error('Đăng nhập với Google thất bại!')
+              message.error('Google login failed!')
               if (onError) {
                 onError(error)
               }
@@ -75,7 +75,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
       }
     } catch (error) {
       console.error('Google login error:', error)
-      message.error('Không thể đăng nhập với Google. Vui lòng thử lại!')
+      message.error('Unable to login with Google. Please try again!')
       setGoogleLoading(false)
     }
   }
@@ -91,8 +91,8 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <div style={{ textAlign: 'center' }}>
-          <Title level={2}>Đăng nhập</Title>
-          <Text type="secondary">Vui lòng nhập thông tin đăng nhập của bạn</Text>
+          <Title level={2}>Sign In</Title>
+          <Text type="secondary">Please enter your login credentials</Text>
         </div>
 
         <Form
@@ -107,37 +107,37 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             name="email"
             label="Email"
             rules={[
-              { required: true, message: 'Vui lòng nhập email!' },
-              { type: 'email', message: 'Email không hợp lệ!' },
+              { required: true, message: 'Please enter your email!' },
+              { type: 'email', message: 'Invalid email format!' },
             ]}
           >
             <Input
               prefix={<UserOutlined />}
-              placeholder="Nhập email của bạn"
+              placeholder="Enter your email"
             />
           </Form.Item>
 
           <Form.Item
             name="password"
-            label="Mật khẩu"
+            label="Password"
             rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu!' },
-              { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+              { required: true, message: 'Please enter your password!' },
+              { min: 6, message: 'Password must be at least 6 characters!' },
             ]}
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder="Nhập mật khẩu của bạn"
+              placeholder="Enter your password"
             />
           </Form.Item>
 
           <Form.Item>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <Form.Item name="remember" valuePropName="checked" noStyle>
-                <Checkbox>Duy trì đăng nhập</Checkbox>
+                <Checkbox>Remember me</Checkbox>
               </Form.Item>
               <a href="#" onClick={(e) => { e.preventDefault(); onForgotPassword?.() }}>
-                Quên mật khẩu?
+                Forgot password?
               </a>
             </div>
           </Form.Item>
@@ -150,12 +150,12 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
               block
               style={{ marginTop: 8 }}
             >
-              Đăng nhập
+              Sign In
             </Button>
           </Form.Item>
         </Form>
 
-        <Divider>Hoặc</Divider>
+        <Divider>Or</Divider>
 
         <Button
           icon={<GoogleOutlined />}
@@ -169,14 +169,14 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             color: '#db4437',
           }}
         >
-          Đăng nhập với Google
+          Sign in with Google
         </Button>
 
         <div style={{ textAlign: 'center' }}>
           <Text>
-            Chưa có tài khoản?{' '}
+            Don't have an account?{' '}
             <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToRegister?.() }}>
-              Đăng ký ngay
+              Sign up now
             </a>
           </Text>
         </div>

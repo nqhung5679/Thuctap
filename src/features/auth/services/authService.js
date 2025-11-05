@@ -59,7 +59,8 @@ export const logout = async () => {
  * @param {Object} userData - User registration data
  * @param {string} userData.email - User email
  * @param {string} userData.password - User password
- * @param {string} userData.fullName - User full name
+ * @param {string} userData.firstName - User first name
+ * @param {string} userData.lastName - User last name
  * @returns {Promise<Object>} User data and tokens
  */
 export const register = async (userData) => {

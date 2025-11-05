@@ -19,13 +19,13 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
       // Remove confirmPassword and agreement from values before sending to API
       const { confirmPassword, agreement, ...registerData } = values
       const response = await register(registerData)
-      message.success('Đăng ký thành công!')
+      message.success('Registration successful!')
       
       if (onSuccess) {
         onSuccess(response)
       }
     } catch (error) {
-      const errorMessage = error?.data?.message || error?.message || 'Đăng ký thất bại. Vui lòng thử lại!'
+      const errorMessage = error?.data?.message || error?.message || 'Registration failed. Please try again!'
       message.error(errorMessage)
       
       if (onError) {
@@ -47,8 +47,8 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <div style={{ textAlign: 'center' }}>
-          <Title level={2}>Đăng ký</Title>
-          <Text type="secondary">Tạo tài khoản mới để bắt đầu</Text>
+          <Title level={2}>Sign Up</Title>
+          <Text type="secondary">Create a new account to get started</Text>
         </div>
 
         <Form
@@ -60,16 +60,30 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
           autoComplete="off"
         >
           <Form.Item
-            name="fullName"
-            label="Họ và tên"
+            name="firstName"
+            label="First Name"
             rules={[
-              { required: true, message: 'Vui lòng nhập họ và tên!' },
-              { min: 2, message: 'Họ và tên phải có ít nhất 2 ký tự!' },
+              { required: true, message: 'Please enter your first name!' },
+              { min: 2, message: 'First name must be at least 2 characters!' },
             ]}
           >
             <Input
               prefix={<UserOutlined />}
-              placeholder="Nhập họ và tên của bạn"
+              placeholder="Enter your first name"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="lastName"
+            label="Last Name"
+            rules={[
+              { required: true, message: 'Please enter your last name!' },
+              { min: 2, message: 'Last name must be at least 2 characters!' },
+            ]}
+          >
+            <Input
+              prefix={<UserOutlined />}
+              placeholder="Enter your last name"
             />
           </Form.Item>
 
@@ -77,47 +91,47 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             name="email"
             label="Email"
             rules={[
-              { required: true, message: 'Vui lòng nhập email!' },
-              { type: 'email', message: 'Email không hợp lệ!' },
+              { required: true, message: 'Please enter your email!' },
+              { type: 'email', message: 'Invalid email format!' },
             ]}
           >
             <Input
               prefix={<MailOutlined />}
-              placeholder="Nhập email của bạn"
+              placeholder="Enter your email"
             />
           </Form.Item>
 
           <Form.Item
             name="password"
-            label="Mật khẩu"
+            label="Password"
             rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu!' },
-              { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+              { required: true, message: 'Please enter your password!' },
+              { min: 6, message: 'Password must be at least 6 characters!' },
               { 
                 pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 
-                message: 'Mật khẩu phải chứa chữ hoa, chữ thường và số!' 
+                message: 'Password must contain uppercase, lowercase and number!' 
               },
             ]}
             hasFeedback
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder="Nhập mật khẩu của bạn"
+              placeholder="Enter your password"
             />
           </Form.Item>
 
           <Form.Item
             name="confirmPassword"
-            label="Xác nhận mật khẩu"
+            label="Confirm Password"
             dependencies={['password']}
             rules={[
-              { required: true, message: 'Vui lòng xác nhận mật khẩu!' },
+              { required: true, message: 'Please confirm your password!' },
               ({ getFieldValue }) => ({
                 validator(_, value) {
                   if (!value || getFieldValue('password') === value) {
                     return Promise.resolve()
                   }
-                  return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'))
+                  return Promise.reject(new Error('Passwords do not match!'))
                 },
               }),
             ]}
@@ -125,7 +139,7 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder="Nhập lại mật khẩu"
+              placeholder="Re-enter your password"
             />
           </Form.Item>
 
@@ -135,13 +149,13 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             rules={[
               {
                 validator: (_, value) =>
-                  value ? Promise.resolve() : Promise.reject(new Error('Bạn phải đồng ý với điều khoản!')),
+                  value ? Promise.resolve() : Promise.reject(new Error('You must agree to the terms!')),
               },
             ]}
           >
             <Checkbox>
-              Tôi đồng ý với <a href="#" onClick={(e) => e.preventDefault()}>Điều khoản dịch vụ</a> và{' '}
-              <a href="#" onClick={(e) => e.preventDefault()}>Chính sách bảo mật</a>
+              I agree to the <a href="#" onClick={(e) => e.preventDefault()}>Terms of Service</a> and{' '}
+              <a href="#" onClick={(e) => e.preventDefault()}>Privacy Policy</a>
             </Checkbox>
           </Form.Item>
 
@@ -153,16 +167,16 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
               block
               style={{ marginTop: 16 }}
             >
-              Đăng ký
+              Sign Up
             </Button>
           </Form.Item>
         </Form>
 
         <div style={{ textAlign: 'center' }}>
           <Text>
-            Đã có tài khoản?{' '}
+            Already have an account?{' '}
             <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToLogin?.() }}>
-              Đăng nhập ngay
+              Sign in now
             </a>
           </Text>
         </div>
