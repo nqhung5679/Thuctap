@@ -1,15 +1,45 @@
+# dependencies
 node_modules
-npm-debug.log
-dist
-.git
-.gitignore
-.env
-.env.local
-.env.*.local
-README.md
+**/node_modules
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# editor
 .vscode
 .idea
-*.md
+
+# environment
+.env
+.env.*
+!.env.example
+
+# build outputs
+build
+dist
+.cache
+.next
+out
+
+# docker
 .DS_Store
+.git
+.gitignore
+.dockerignore
+
+# lockfiles cache
+**/.pnpm-store
+**/.yarn
+**/.yarn/cache
+**/.yarn/unplugged
+**/.yarn/build-state.yml
+**/.yarn/install-state.gz
+
+# misc
 coverage
-.eslintcache
+.tmp
+.tmp*
+
