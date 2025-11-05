@@ -1,0 +1,45 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 40px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 500px;
+  min-width: 400px;
+  position: relative;
+  z-index: 1;
+}
+
+
+/* Responsive for smaller screens */
+@media (max-width: 768px) {
+  .login-container {
+    min-width: unset;
+    max-width: 100%;
+  }
+  
+  .login-page {
+    padding: 20px 10px;
+  }
+}
+
