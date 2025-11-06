@@ -31,7 +31,7 @@ test:
   before_script:
     - npm ci
   script:
-    - echo "Running tests..."
+    - echo "Running tests.."
     - echo "Test passed successfully"
     - exit 0
   only:
@@ -67,4 +67,3 @@ deploy:
   when: manual
   environment:
     name: production
-
