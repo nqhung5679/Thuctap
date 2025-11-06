@@ -18,11 +18,9 @@ build:
     paths:
       - dist/
     expire_in: 1 hour
-  only:
-    - main
-    - develop
-    - feature/*
-    - merge_requests
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - when: merge_requests
 
 # Test stage (mặc định pass)
 test:
@@ -34,11 +32,9 @@ test:
     - echo "Running tests.."
     - echo "Test passed successfully"
     - exit 0
-  only:
-    - main
-    - develop
-    - feature/*
-    - merge_requests
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - when: merge_requests
 
 # Lint stage
 lint:
@@ -48,11 +44,9 @@ lint:
     - npm ci
   script:
     - npm run lint
-  only:
-    - main
-    - develop
-    - feature/*
-    - merge_requests
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - when: merge_requests
 
 # Deploy stage (mặc định pass)
 deploy:
@@ -62,8 +56,8 @@ deploy:
     - echo "Deploying application..."
     - echo "Deploy completed successfully"
     - exit 0
-  only:
-    - main
-  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
   environment:
     name: production
