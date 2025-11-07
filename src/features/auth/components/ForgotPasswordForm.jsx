@@ -102,7 +102,10 @@ function ForgotPasswordForm({ onSuccess, onError, onSwitchToLogin }) {
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { type: 'email', message: 'Invalid email format!' },
+              { 
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
+                message: 'Invalid email format!' 
+              },
             ]}
           >
             <Input

@@ -31,6 +31,25 @@
 }
 
 
+/* Hide default asterisk on the left - ConfigProvider handles the right side asterisk */
+.login-container .ant-form-item-required::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Ensure input fields have white background */
+.login-container .ant-input,
+.login-container .ant-input-affix-wrapper {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+
+.login-container .ant-input-affix-wrapper:hover,
+.login-container .ant-input-affix-wrapper-focused {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+
 /* Responsive for smaller screens */
 @media (max-width: 768px) {
   .login-container {

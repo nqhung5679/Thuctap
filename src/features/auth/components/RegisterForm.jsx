@@ -18,7 +18,16 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
     try {
       // Remove confirmPassword and agreement from values before sending to API
       const { confirmPassword, agreement, ...registerData } = values
-      const response = await register(registerData)
+      
+      // Trim string fields before submission
+      const trimmedData = {
+        ...registerData,
+        email: registerData.email?.trim(),
+        firstName: registerData.firstName?.trim(),
+        lastName: registerData.lastName?.trim(),
+      }
+      
+      const response = await register(trimmedData)
       message.success('Registration successful!')
       
       if (onSuccess) {
@@ -65,6 +74,11 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             rules={[
               { required: true, message: 'Please enter your first name!' },
               { min: 2, message: 'First name must be at least 2 characters!' },
+              { max: 50, message: 'First name must not exceed 50 characters!' },
+              { 
+                pattern: /^[a-zA-ZÀ-ỹ\s'-]+$/, 
+                message: 'First name can only contain letters, spaces, hyphens, and apostrophes!' 
+              },
             ]}
           >
             <Input
@@ -79,6 +93,11 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             rules={[
               { required: true, message: 'Please enter your last name!' },
               { min: 2, message: 'Last name must be at least 2 characters!' },
+              { max: 50, message: 'Last name must not exceed 50 characters!' },
+              { 
+                pattern: /^[a-zA-ZÀ-ỹ\s'-]+$/, 
+                message: 'Last name can only contain letters, spaces, hyphens, and apostrophes!' 
+              },
             ]}
           >
             <Input
@@ -92,7 +111,11 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { type: 'email', message: 'Invalid email format!' },
+              { 
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
+                message: 'Invalid email format!' 
+              },
+              { max: 255, message: 'Email must not exceed 255 characters!' },
             ]}
           >
             <Input
@@ -107,6 +130,7 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             rules={[
               { required: true, message: 'Please enter your password!' },
               { min: 6, message: 'Password must be at least 6 characters!' },
+              { max: 100, message: 'Password must not exceed 100 characters!' },
               { 
                 pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 
                 message: 'Password must contain uppercase, lowercase and number!' 
@@ -126,9 +150,28 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }) {
             dependencies={['password']}
             rules={[
               { required: true, message: 'Please confirm your password!' },
-              ({ getFieldValue }) => ({
+              ({ getFieldValue, getFieldError }) => ({
                 validator(_, value) {
-                  if (!value || getFieldValue('password') === value) {
+                  const password = getFieldValue('password')
+                  const passwordErrors = getFieldError('password')
+                  
+                  // If password field has errors, confirm password should also be invalid
+                  if (passwordErrors && passwordErrors.length > 0) {
+                    return Promise.reject(new Error('Password must be valid first!'))
+                  }
+                  
+                  // Check if password meets all requirements
+                  if (password) {
+                    const minLength = password.length >= 6
+                    const hasPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)
+                    
+                    if (!minLength || !hasPattern) {
+                      return Promise.reject(new Error('Password must be valid first!'))
+                    }
+                  }
+                  
+                  // Check if passwords match
+                  if (!value || password === value) {
                     return Promise.resolve()
                   }
                   return Promise.reject(new Error('Passwords do not match!'))

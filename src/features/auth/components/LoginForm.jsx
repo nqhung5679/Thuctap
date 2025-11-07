@@ -17,7 +17,12 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
   const handleSubmit = async (values) => {
     setLoading(true)
     try {
-      const response = await login(values)
+      // Trim email before submission
+      const trimmedValues = {
+        ...values,
+        email: values.email?.trim(),
+      }
+      const response = await login(trimmedValues)
       message.success('Login successful!')
       
       // Call success callback if provided
@@ -108,7 +113,11 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { type: 'email', message: 'Invalid email format!' },
+              { 
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
+                message: 'Invalid email format!' 
+              },
+              { max: 255, message: 'Email must not exceed 255 characters!' },
             ]}
           >
             <Input
@@ -123,6 +132,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             rules={[
               { required: true, message: 'Please enter your password!' },
               { min: 6, message: 'Password must be at least 6 characters!' },
+              { max: 100, message: 'Password must not exceed 100 characters!' },
             ]}
           >
             <Input.Password

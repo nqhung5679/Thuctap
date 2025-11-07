@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConfigProvider } from 'antd'
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
@@ -34,27 +35,35 @@ function AuthPage({ onLoginSuccess }) {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-container">
-        {authMode === 'register' ? (
-          <RegisterForm
-            onSuccess={handleRegisterSuccess}
-            onSwitchToLogin={() => setAuthMode('login')}
-          />
-        ) : authMode === 'forgotPassword' ? (
-          <ForgotPasswordForm
-            onSuccess={handleForgotPasswordSuccess}
-            onSwitchToLogin={() => setAuthMode('login')}
-          />
-        ) : (
-          <LoginForm
-            onSuccess={handleLoginSuccess}
-            onSwitchToRegister={() => setAuthMode('register')}
-            onForgotPassword={() => setAuthMode('forgotPassword')}
-          />
-        )}
+    <ConfigProvider
+      form={{
+        requiredMark: (label, { required }) => (
+          required ? <>{label} <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span></> : label
+        ),
+      }}
+    >
+      <div className="login-page">
+        <div className="login-container">
+          {authMode === 'register' ? (
+            <RegisterForm
+              onSuccess={handleRegisterSuccess}
+              onSwitchToLogin={() => setAuthMode('login')}
+            />
+          ) : authMode === 'forgotPassword' ? (
+            <ForgotPasswordForm
+              onSuccess={handleForgotPasswordSuccess}
+              onSwitchToLogin={() => setAuthMode('login')}
+            />
+          ) : (
+            <LoginForm
+              onSuccess={handleLoginSuccess}
+              onSwitchToRegister={() => setAuthMode('register')}
+              onForgotPassword={() => setAuthMode('forgotPassword')}
+            />
+          )}
+        </div>
       </div>
-    </div>
+    </ConfigProvider>
   )
 }
 
