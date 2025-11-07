@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { AuthPage } from '../features/auth'
-import { STORAGE_KEYS } from '../shared/constants'
-import { getStorageItem } from '../shared/utils'
-import '../shared/styles/App.css'
+import { AuthPage } from '@/features/auth'
+import { STORAGE_KEYS } from '@/shared/constants'
+import { getStorageItem } from '@/shared/utils'
+import type { AuthResponse } from '@/features/auth/types'
+
+import '@/shared/styles/App.css'
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     // Check if user is already logged in
     const token = getStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
     return !!token
   })
 
-  const handleLoginSuccess = (response) => {
+  const handleLoginSuccess = (response: AuthResponse): void => {
     setIsAuthenticated(true)
     console.log('User logged in successfully:', response)
   }

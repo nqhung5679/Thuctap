@@ -3,22 +3,24 @@ import { ConfigProvider } from 'antd'
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
+import type { AuthPageProps, AuthMode, AuthResponse } from '../types'
+
 import './Login.css'
 
 /**
  * Auth Page Component
  * Main authentication page with Login, Register and Forgot Password forms
  */
-function AuthPage({ onLoginSuccess }) {
-  const [authMode, setAuthMode] = useState('login') // 'login' | 'register' | 'forgotPassword'
+function AuthPage({ onLoginSuccess }: AuthPageProps) {
+  const [authMode, setAuthMode] = useState<AuthMode>('login')
 
-  const handleLoginSuccess = (response) => {
+  const handleLoginSuccess = (response: AuthResponse): void => {
     if (onLoginSuccess) {
       onLoginSuccess(response)
     }
   }
 
-  const handleRegisterSuccess = (response) => {
+  const handleRegisterSuccess = (response: AuthResponse): void => {
     // After successful registration, switch to login or auto-login
     if (response.accessToken) {
       // Auto-login if registration returns token
@@ -29,7 +31,7 @@ function AuthPage({ onLoginSuccess }) {
     }
   }
 
-  const handleForgotPasswordSuccess = () => {
+  const handleForgotPasswordSuccess = (): void => {
     // After sending email, user can go back to login
     // The form itself handles the success state
   }
@@ -37,9 +39,14 @@ function AuthPage({ onLoginSuccess }) {
   return (
     <ConfigProvider
       form={{
-        requiredMark: (label, { required }) => (
-          required ? <>{label} <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span></> : label
-        ),
+        requiredMark: (label, { required }) =>
+          required ? (
+            <>
+              {label} <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span>
+            </>
+          ) : (
+            label
+          ),
       }}
     >
       <div className="login-page">

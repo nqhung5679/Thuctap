@@ -1,38 +1,53 @@
 import { useState } from 'react'
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
+import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
+
 import { login, loginWithGoogle } from '../services/authService'
+import type { LoginFormProps, LoginCredentials } from '../types'
+
+import './Login.css'
 
 const { Title, Text } = Typography
+
+interface LoginFormValues {
+  email: string
+  password: string
+  remember?: boolean
+}
 
 /**
  * Login Form Component
  * Handles user authentication
  */
-function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }) {
-  const [form] = Form.useForm()
+function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }: LoginFormProps) {
+  const [form] = Form.useForm<LoginFormValues>()
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
 
-  const handleSubmit = async (values) => {
+  const handleSubmit: FormProps<LoginFormValues>['onFinish'] = async (values) => {
     setLoading(true)
     try {
       // Trim email before submission
-      const trimmedValues = {
+      const trimmedValues: LoginCredentials = {
         ...values,
-        email: values.email?.trim(),
+        email: values.email?.trim() ?? '',
+        remember: values.remember,
       }
       const response = await login(trimmedValues)
       message.success('Login successful!')
-      
+
       // Call success callback if provided
       if (onSuccess) {
         onSuccess(response)
       }
     } catch (error) {
-      const errorMessage = error?.data?.message || error?.message || 'Login failed. Please try again!'
+      const errorMessage =
+        (error as { data?: { message?: string }; message?: string })?.data?.message ||
+        (error as { message?: string })?.message ||
+        'Login failed. Please try again!'
       message.error(errorMessage)
-      
+
       // Call error callback if provided
       if (onError) {
         onError(error)
@@ -42,18 +57,18 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
     }
   }
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = async (): Promise<void> => {
     setGoogleLoading(true)
     try {
       // Note: In production, you would use Google OAuth library
       // This is a placeholder for the Google OAuth flow
       // You need to implement Google OAuth client-side first, then send token to backend
-      
+
       // Example: Using Google Identity Services (gsi)
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
-          callback: async (response) => {
+          callback: async (response: { credential: string }) => {
             try {
               const result = await loginWithGoogle(response.credential)
               message.success('Google login successful!')
@@ -70,7 +85,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             }
           },
         })
-        
+
         window.google.accounts.id.prompt()
       } else {
         // Fallback: Redirect to backend Google OAuth endpoint
@@ -108,25 +123,22 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
           size="large"
           autoComplete="off"
         >
-          <Form.Item
+          <Form.Item<LoginFormValues>
             name="email"
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { 
-                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
-                message: 'Invalid email format!' 
+              {
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                message: 'Invalid email format!',
               },
               { max: 255, message: 'Email must not exceed 255 characters!' },
             ]}
           >
-            <Input
-              prefix={<UserOutlined />}
-              placeholder="Enter your email"
-            />
+            <Input prefix={<UserOutlined />} placeholder="Enter your email" />
           </Form.Item>
 
-          <Form.Item
+          <Form.Item<LoginFormValues>
             name="password"
             label="Password"
             rules={[
@@ -135,18 +147,21 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
               { max: 100, message: 'Password must not exceed 100 characters!' },
             ]}
           >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Enter your password"
-            />
+            <Input.Password prefix={<LockOutlined />} placeholder="Enter your password" />
           </Form.Item>
 
           <Form.Item>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Form.Item name="remember" valuePropName="checked" noStyle>
+              <Form.Item<LoginFormValues> name="remember" valuePropName="checked" noStyle>
                 <Checkbox>Remember me</Checkbox>
               </Form.Item>
-              <a href="#" onClick={(e) => { e.preventDefault(); onForgotPassword?.() }}>
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault()
+                  onForgotPassword?.()
+                }}
+              >
                 Forgot password?
               </a>
             </div>
@@ -185,7 +200,13 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
         <div style={{ textAlign: 'center' }}>
           <Text>
             Don't have an account?{' '}
-            <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToRegister?.() }}>
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault()
+                onSwitchToRegister?.()
+              }}
+            >
               Sign up now
             </a>
           </Text>

@@ -1,33 +1,47 @@
 import { useState } from 'react'
 import { Form, Input, Button, Card, Typography, message, Space } from 'antd'
+import type { FormProps } from 'antd'
 import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons'
+
 import { forgotPassword } from '../services/authService'
+import type { ForgotPasswordFormProps } from '../types'
 
 const { Title, Text } = Typography
+
+interface ForgotPasswordFormValues {
+  email: string
+}
 
 /**
  * Forgot Password Form Component
  * Handles password reset request
  */
-function ForgotPasswordForm({ onSuccess, onError, onSwitchToLogin }) {
-  const [form] = Form.useForm()
-  const [loading, setLoading] = useState(false)
-  const [emailSent, setEmailSent] = useState(false)
+function ForgotPasswordForm({
+  onSuccess,
+  onError,
+  onSwitchToLogin,
+}: ForgotPasswordFormProps) {
+  const [form] = Form.useForm<ForgotPasswordFormValues>()
+  const [loading, setLoading] = useState<boolean>(false)
+  const [emailSent, setEmailSent] = useState<boolean>(false)
 
-  const handleSubmit = async (values) => {
+  const handleSubmit: FormProps<ForgotPasswordFormValues>['onFinish'] = async (values) => {
     setLoading(true)
     try {
       await forgotPassword(values.email)
       setEmailSent(true)
       message.success('Password reset email has been sent! Please check your inbox.')
-      
+
       if (onSuccess) {
         onSuccess()
       }
     } catch (error) {
-      const errorMessage = error?.data?.message || error?.message || 'Failed to send email. Please try again!'
+      const errorMessage =
+        (error as { data?: { message?: string }; message?: string })?.data?.message ||
+        (error as { message?: string })?.message ||
+        'Failed to send email. Please try again!'
       message.error(errorMessage)
-      
+
       if (onError) {
         onError(error)
       }
@@ -84,9 +98,7 @@ function ForgotPasswordForm({ onSuccess, onError, onSwitchToLogin }) {
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <div style={{ textAlign: 'center' }}>
           <Title level={2}>Forgot Password</Title>
-          <Text type="secondary">
-            Enter your email to receive a password reset link
-          </Text>
+          <Text type="secondary">Enter your email to receive a password reset link</Text>
         </div>
 
         <Form
@@ -102,16 +114,13 @@ function ForgotPasswordForm({ onSuccess, onError, onSwitchToLogin }) {
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { 
-                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
-                message: 'Invalid email format!' 
+              {
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                message: 'Invalid email format!',
               },
             ]}
           >
-            <Input
-              prefix={<MailOutlined />}
-              placeholder="Enter your email"
-            />
+            <Input prefix={<MailOutlined />} placeholder="Enter your email" />
           </Form.Item>
 
           <Form.Item>
