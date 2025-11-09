@@ -1,6 +1,6 @@
 /**
  * Authentication service
- * Handles authentication-related API calls
+ * Xử lý các API calls liên quan đến xác thực
  */
 
 import { post } from '@/services/api'
@@ -9,10 +9,55 @@ import { setStorageItem, removeStorageItem, getStorageItem } from '@/shared/util
 import type { LoginCredentials, RegisterData, AuthResponse } from '../types'
 
 /**
- * Login user
+ * Demo account credentials
+ * Tài khoản demo để test ứng dụng
+ */
+const DEMO_ACCOUNT = {
+  email: 'demo@roadmap.com',
+  password: 'Demo123!@#',
+  user: {
+    id: 'demo-user-001',
+    email: 'demo@roadmap.com',
+    firstName: 'Demo',
+    lastName: 'User',
+    bio: 'Software developer passionate about building great products.',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+} as const
+
+/**
+ * Đăng nhập user
+ * 
+ * @param credentials - Thông tin đăng nhập (email, password, remember)
+ * @returns AuthResponse chứa accessToken, refreshToken và user info
+ * @throws Error nếu đăng nhập thất bại
  */
 export const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
   try {
+    // Demo account - bypass API call
+    if (
+      credentials.email.trim().toLowerCase() === DEMO_ACCOUNT.email.toLowerCase() &&
+      credentials.password === DEMO_ACCOUNT.password
+    ) {
+      const demoResponse: AuthResponse = {
+        accessToken: 'demo-access-token-' + Date.now(),
+        refreshToken: 'demo-refresh-token-' + Date.now(),
+        user: DEMO_ACCOUNT.user,
+      }
+
+      // Store tokens and user info
+      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, demoResponse.accessToken)
+      setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, demoResponse.refreshToken)
+      setStorageItem(STORAGE_KEYS.USER_INFO, demoResponse.user)
+
+      // Simulate API delay
+      await new Promise((resolve) => setTimeout(resolve, 500))
+
+      return demoResponse
+    }
+
+    // Real API call for other accounts
     const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
 
     // Store tokens and user info
@@ -34,7 +79,21 @@ export const login = async (credentials: LoginCredentials): Promise<AuthResponse
 }
 
 /**
- * Logout user
+ * Đăng nhập với tài khoản demo
+ * 
+ * @returns AuthResponse chứa accessToken, refreshToken và user info
+ */
+export const loginAsDemo = async (): Promise<AuthResponse> => {
+  return login({
+    email: DEMO_ACCOUNT.email,
+    password: DEMO_ACCOUNT.password,
+    remember: false,
+  })
+}
+
+/**
+ * Đăng xuất user
+ * Xóa tokens và user info khỏi localStorage
  */
 export const logout = async (): Promise<void> => {
   try {
@@ -51,7 +110,11 @@ export const logout = async (): Promise<void> => {
 }
 
 /**
- * Register new user
+ * Đăng ký user mới
+ * 
+ * @param userData - Thông tin đăng ký (email, password, firstName, lastName)
+ * @returns AuthResponse chứa accessToken, refreshToken và user info (nếu auto-login)
+ * @throws Error nếu đăng ký thất bại
  */
 export const register = async (userData: RegisterData): Promise<AuthResponse> => {
   try {
@@ -76,7 +139,11 @@ export const register = async (userData: RegisterData): Promise<AuthResponse> =>
 }
 
 /**
- * Login with Google OAuth
+ * Đăng nhập bằng Google OAuth
+ * 
+ * @param token - Google OAuth token
+ * @returns AuthResponse chứa accessToken, refreshToken và user info
+ * @throws Error nếu đăng nhập thất bại
  */
 export const loginWithGoogle = async (token: string): Promise<AuthResponse> => {
   try {
@@ -101,7 +168,11 @@ export const loginWithGoogle = async (token: string): Promise<AuthResponse> => {
 }
 
 /**
- * Request password reset
+ * Yêu cầu reset mật khẩu
+ * 
+ * @param email - Email của user cần reset mật khẩu
+ * @returns Object chứa message xác nhận
+ * @throws Error nếu gửi email thất bại
  */
 export const forgotPassword = async (email: string): Promise<{ message: string }> => {
   try {
@@ -113,7 +184,12 @@ export const forgotPassword = async (email: string): Promise<{ message: string }
 }
 
 /**
- * Reset password with token
+ * Reset mật khẩu với token
+ * 
+ * @param token - Token reset mật khẩu từ email
+ * @param newPassword - Mật khẩu mới
+ * @returns Object chứa message xác nhận
+ * @throws Error nếu reset thất bại
  */
 export const resetPassword = async (
   token: string,
@@ -131,7 +207,11 @@ export const resetPassword = async (
 }
 
 /**
- * Refresh access token
+ * Làm mới access token
+ * Sử dụng refresh token để lấy access token mới
+ * 
+ * @returns Object chứa accessToken mới
+ * @throws Error nếu refresh thất bại (sẽ xóa tokens)
  */
 export const refreshToken = async (): Promise<{ accessToken: string }> => {
   try {

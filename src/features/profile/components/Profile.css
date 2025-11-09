@@ -1,0 +1,13 @@
+.profile {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.profile .ant-card {
+  border-radius: 8px;
+}
+
+.profile .ant-tabs {
+  margin-top: 24px;
+}
+

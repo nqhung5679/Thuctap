@@ -1,17 +1,27 @@
+// 1. React imports
 import { useState } from 'react'
+
+// 2. Third-party libraries
 import { ConfigProvider } from 'antd'
+
+// 3. Internal imports - Components
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
+
+// 4. Types (với import type)
 import type { AuthPageProps, AuthMode, AuthResponse } from '../types'
 
+// 5. Styles (cuối cùng)
 import './Login.css'
 
 /**
  * Auth Page Component
- * Main authentication page with Login, Register and Forgot Password forms
+ * Trang xác thực chính với các form: Đăng nhập, Đăng ký và Quên mật khẩu
+ * 
+ * @param onLoginSuccess - Callback khi đăng nhập thành công
  */
-function AuthPage({ onLoginSuccess }: AuthPageProps) {
+function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
   const [authMode, setAuthMode] = useState<AuthMode>('login')
 
   const handleLoginSuccess = (response: AuthResponse): void => {

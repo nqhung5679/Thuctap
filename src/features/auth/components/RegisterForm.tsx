@@ -1,10 +1,19 @@
+// 1. React imports
 import { useState } from 'react'
+
+// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox } from 'antd'
 import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons'
 
+// 3. Internal imports - Services
 import { register } from '../services/authService'
+
+// 4. Types (với import type)
 import type { RegisterFormProps, RegisterData } from '../types'
+
+// 5. Styles (cuối cùng)
+import './Login.css'
 
 const { Title, Text } = Typography
 
@@ -15,9 +24,17 @@ interface RegisterFormValues extends RegisterData {
 
 /**
  * Register Form Component
- * Handles user registration
+ * Xử lý đăng ký user mới
+ * 
+ * @param onSuccess - Callback khi đăng ký thành công
+ * @param onError - Callback khi đăng ký thất bại
+ * @param onSwitchToLogin - Callback để chuyển sang form đăng nhập
  */
-function RegisterForm({ onSuccess, onError, onSwitchToLogin }: RegisterFormProps) {
+function RegisterForm({
+  onSuccess,
+  onError,
+  onSwitchToLogin,
+}: RegisterFormProps): React.ReactElement {
   const [form] = Form.useForm<RegisterFormValues>()
   const [loading, setLoading] = useState<boolean>(false)
 
@@ -131,11 +148,11 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: RegisterFormProps
             label="Password"
             rules={[
               { required: true, message: 'Please enter your password!' },
-              { min: 6, message: 'Password must be at least 6 characters!' },
+              { min: 8, message: 'Password must be at least 8 characters!' },
               { max: 100, message: 'Password must not exceed 100 characters!' },
               {
-                pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-                message: 'Password must contain uppercase, lowercase and number!',
+                pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/,
+                message: 'Password must contain uppercase, lowercase, number and special character!',
               },
             ]}
             hasFeedback
@@ -161,8 +178,8 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: RegisterFormProps
 
                   // Check if password meets all requirements
                   if (password) {
-                    const minLength = password.length >= 6
-                    const hasPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)
+                    const minLength = password.length >= 8
+                    const hasPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/.test(password)
 
                     if (!minLength || !hasPattern) {
                       return Promise.reject(new Error('Password must be valid first!'))
@@ -216,15 +233,14 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: RegisterFormProps
         <div style={{ textAlign: 'center' }}>
           <Text>
             Already have an account?{' '}
-            <a
-              href="#"
+            <Typography.Link
               onClick={(e) => {
                 e.preventDefault()
                 onSwitchToLogin?.()
               }}
             >
               Sign in now
-            </a>
+            </Typography.Link>
           </Text>
         </div>
       </Space>

@@ -2,6 +2,9 @@
  * Shared utility functions
  */
 
+// Export HTTP utilities
+export * from './http'
+
 /**
  * Format date to readable string
  */

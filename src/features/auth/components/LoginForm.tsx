@@ -1,11 +1,18 @@
+// 1. React imports
 import { useState } from 'react'
+
+// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
 import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
 
+// 3. Internal imports - Services
 import { login, loginWithGoogle } from '../services/authService'
+
+// 4. Types (với import type)
 import type { LoginFormProps, LoginCredentials } from '../types'
 
+// 5. Styles (cuối cùng)
 import './Login.css'
 
 const { Title, Text } = Typography
@@ -18,12 +25,23 @@ interface LoginFormValues {
 
 /**
  * Login Form Component
- * Handles user authentication
+ * Xử lý đăng nhập user
+ * 
+ * @param onSuccess - Callback khi đăng nhập thành công
+ * @param onError - Callback khi đăng nhập thất bại
+ * @param onSwitchToRegister - Callback để chuyển sang form đăng ký
+ * @param onForgotPassword - Callback để chuyển sang form quên mật khẩu
  */
-function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }: LoginFormProps) {
+function LoginForm({
+  onSuccess,
+  onError,
+  onSwitchToRegister,
+  onForgotPassword,
+}: LoginFormProps): React.ReactElement {
+  // Hooks với type annotations
   const [form] = Form.useForm<LoginFormValues>()
-  const [loading, setLoading] = useState(false)
-  const [googleLoading, setGoogleLoading] = useState(false)
+  const [loading, setLoading] = useState<boolean>(false)
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false)
 
   const handleSubmit: FormProps<LoginFormValues>['onFinish'] = async (values) => {
     setLoading(true)
@@ -200,15 +218,14 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
         <div style={{ textAlign: 'center' }}>
           <Text>
             Don't have an account?{' '}
-            <a
-              href="#"
+            <Typography.Link
               onClick={(e) => {
                 e.preventDefault()
                 onSwitchToRegister?.()
               }}
             >
               Sign up now
-            </a>
+            </Typography.Link>
           </Text>
         </div>
       </Space>

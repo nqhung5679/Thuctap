@@ -1,10 +1,19 @@
+// 1. React imports
 import { useState } from 'react'
+
+// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space } from 'antd'
 import type { FormProps } from 'antd'
 import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons'
 
+// 3. Internal imports - Services
 import { forgotPassword } from '../services/authService'
+
+// 4. Types (với import type)
 import type { ForgotPasswordFormProps } from '../types'
+
+// 5. Styles (cuối cùng)
+import './Login.css'
 
 const { Title, Text } = Typography
 
@@ -14,13 +23,17 @@ interface ForgotPasswordFormValues {
 
 /**
  * Forgot Password Form Component
- * Handles password reset request
+ * Xử lý yêu cầu reset mật khẩu
+ * 
+ * @param onSuccess - Callback khi gửi email thành công
+ * @param onError - Callback khi gửi email thất bại
+ * @param onSwitchToLogin - Callback để chuyển về form đăng nhập
  */
 function ForgotPasswordForm({
   onSuccess,
   onError,
   onSwitchToLogin,
-}: ForgotPasswordFormProps) {
+}: ForgotPasswordFormProps): React.ReactElement {
   const [form] = Form.useForm<ForgotPasswordFormValues>()
   const [loading, setLoading] = useState<boolean>(false)
   const [emailSent, setEmailSent] = useState<boolean>(false)

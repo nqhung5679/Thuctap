@@ -22,6 +22,9 @@ export const ROUTES = {
   LOGIN: '/login',
   REGISTER: '/register',
   DASHBOARD: '/dashboard',
+  PROFILE: '/profile',
+  RESOURCES: '/resources',
+  SUPPORT: '/support',
 } as const
 
 // Storage keys
