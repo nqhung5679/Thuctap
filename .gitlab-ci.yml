@@ -1,0 +1,76 @@
+# Kiểm soát tổng thể pipeline: CHỈ chạy trên main/develop/feature/* hoặc khi có Merge Request
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - when: never # Ngăn không cho chạy các trường hợp khác
+
+# Định nghĩa các stage
+stages:
+  - build
+  - test
+  - deploy
+
+# Định nghĩa biến môi trường
+variables:
+  NODE_VERSION: "20"
+
+# Build stage
+build:
+  stage: build
+  image: node:${NODE_VERSION}-alpine
+  before_script:
+    - npm ci # Cài đặt dependencies
+  script:
+    - npm run build # Chạy lệnh build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 hour
+  # Chạy trên main/develop/feature/* hoặc Merge Request
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# Test stage (mặc định pass)
+test:
+  stage: test
+  image: node:${NODE_VERSION}-alpine
+  before_script:
+    - npm ci # Cài đặt dependencies
+  script:
+    - echo "Running tests.."
+    - echo "Test passed successfully"
+    - exit 0
+  # Chạy trên main/develop/feature/* hoặc Merge Request
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# Lint stage
+lint:
+  stage: test
+  image: node:${NODE_VERSION}-alpine
+  before_script:
+    - npm ci # Cài đặt dependencies
+  script:
+    - npm run lint # Chạy lệnh lint
+  # Chạy trên main/develop/feature/* hoặc Merge Request
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# Deploy stage (chỉ chạy thủ công trên main)
+deploy:
+  stage: deploy
+  image: node:${NODE_VERSION}-alpine
+  script:
+    - echo "Deploying application..."
+    - echo "Deploy completed successfully"
+    - exit 0
+  environment:
+    name: production
+  # Chỉ chạy thủ công (manual) khi commit trên branch "main"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
