@@ -24,7 +24,7 @@ const { Text } = Typography
 /**
  * UserLayout Component
  * Layout chung cho các trang sau khi đăng nhập
- * 
+ *
  * @param children - Nội dung trang
  */
 interface UserLayoutProps {
@@ -35,7 +35,7 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
   const navigate = useNavigate()
   const location = useLocation()
   const [_user] = useState<User | null>(() => {
-    return getStorageItem<User>(STORAGE_KEYS.USER_INFO)
+    return getStorageItem<User>(STORAGE_KEYS.USER)
   })
 
   const handleLogout = async (): Promise<void> => {
@@ -47,11 +47,11 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
       // Luôn xóa tokens và user info dù API call thành công hay thất bại
       removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
       removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-      removeStorageItem(STORAGE_KEYS.USER_INFO)
-      
+      removeStorageItem(STORAGE_KEYS.USER)
+
       // Dispatch custom logout event để App component cập nhật state
       window.dispatchEvent(new Event('logout'))
-      
+
       // Navigate to login page
       navigate('/login', { replace: true })
     }

@@ -1,240 +1,84 @@
 /**
- * Authentication service
- * Xử lý các API calls liên quan đến xác thực
+ * Authentication service (TypeScript)
  */
-
 import { post } from '@/services/api'
 import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
 import { setStorageItem, removeStorageItem, getStorageItem } from '@/shared/utils'
-import type { LoginCredentials, RegisterData, AuthResponse } from '../types'
 
-/**
- * Demo account credentials
- * Tài khoản demo để test ứng dụng
- */
-const DEMO_ACCOUNT = {
-  email: 'demo@roadmap.com',
-  password: 'Demo123!@#',
-  user: {
-    id: 'demo-user-001',
-    email: 'demo@roadmap.com',
-    firstName: 'Demo',
-    lastName: 'User',
-    bio: 'Software developer passionate about building great products.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-} as const
+export type RoleName = string
 
-/**
- * Đăng nhập user
- * 
- * @param credentials - Thông tin đăng nhập (email, password, remember)
- * @returns AuthResponse chứa accessToken, refreshToken và user info
- * @throws Error nếu đăng nhập thất bại
- */
-export const login = async (credentials: LoginCredentials): Promise<AuthResponse> => {
-  try {
-    // Demo account - bypass API call
-    if (
-      credentials.email.trim().toLowerCase() === DEMO_ACCOUNT.email.toLowerCase() &&
-      credentials.password === DEMO_ACCOUNT.password
-    ) {
-      const demoResponse: AuthResponse = {
-        accessToken: 'demo-access-token-' + Date.now(),
-        refreshToken: 'demo-refresh-token-' + Date.now(),
-        user: DEMO_ACCOUNT.user,
-      }
+export interface AuthUser {
+  id: number | string
+  email: string
+  firstName?: string
+  lastName?: string
+  avatarUrl?: string
+  bio?: string
+  active?: boolean
+  roleNames?: RoleName[]
+}
 
-      // Store tokens and user info
-      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, demoResponse.accessToken)
-      setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, demoResponse.refreshToken)
-      setStorageItem(STORAGE_KEYS.USER_INFO, demoResponse.user)
+export interface AuthResponse {
+  tokenType?: string
+  accessToken?: string
+  refreshToken?: string
+  expiresIn?: number
+  user?: AuthUser
+}
 
-      // Simulate API delay
-      await new Promise((resolve) => setTimeout(resolve, 500))
+const persistAuth = (payload: AuthResponse): void => {
+  const tokenType = payload?.tokenType || 'Bearer'
+  const accessToken = payload?.accessToken || ''
+  const refreshToken = payload?.refreshToken || ''
+  const expiresIn = payload?.expiresIn
+  const now = Date.now()
 
-      return demoResponse
-    }
-
-    // Real API call for other accounts
-    const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
-
-    // Store tokens and user info
-    if (response.accessToken) {
-      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, response.accessToken)
-    }
-    if (response.refreshToken) {
-      setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken)
-    }
-    if (response.user) {
-      setStorageItem(STORAGE_KEYS.USER_INFO, response.user)
-    }
-
-    return response
-  } catch (error) {
-    console.error('Login error:', error)
-    throw error
+  let expiresAt: number | null = null
+  if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
+    expiresAt = expiresIn >= 1e12 ? expiresIn : now + expiresIn * 1000
+    setStorageItem<number>(STORAGE_KEYS.EXPIRES_AT, expiresAt)
   }
+
+  if (accessToken) setStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN, accessToken)
+  if (refreshToken) setStorageItem<string>(STORAGE_KEYS.REFRESH_TOKEN, refreshToken)
+  if (tokenType) setStorageItem<string>(STORAGE_KEYS.TOKEN_TYPE, tokenType)
+  if (payload?.user) setStorageItem<AuthUser>(STORAGE_KEYS.USER, payload.user)
 }
 
-/**
- * Đăng nhập với tài khoản demo
- * 
- * @returns AuthResponse chứa accessToken, refreshToken và user info
- */
-export const loginAsDemo = async (): Promise<AuthResponse> => {
-  return login({
-    email: DEMO_ACCOUNT.email,
-    password: DEMO_ACCOUNT.password,
-    remember: false,
-  })
+export const login = async (credentials: { email: string; password: string }): Promise<AuthResponse> => {
+  const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
+  persistAuth(response)
+  return response
 }
 
-/**
- * Đăng xuất user
- * Xóa tokens và user info khỏi localStorage
- */
+export const register = async (payload: {
+  email: string
+  password: string
+  firstName?: string
+  lastName?: string
+}): Promise<AuthResponse> => {
+  const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.REGISTER, payload)
+  if (response?.accessToken) persistAuth(response)
+  return response
+}
+
+export const loginWithGoogle = (): void => {
+  const base = API_ENDPOINTS.BASE_URL
+  const path = API_ENDPOINTS.AUTH.GOOGLE_LOGIN
+  const redirectUri = window.location.origin
+  const url = `${base.replace(/\/$/, '')}${path}?redirect_uri=${encodeURIComponent(redirectUri)}`
+  window.location.assign(url)
+}
+
+export const forgotPassword = async (payload: { email: string }): Promise<unknown> => {
+  return post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, payload)
+}
+
 export const logout = async (): Promise<void> => {
-  try {
-    // Call logout API if needed
-    // await post(API_ENDPOINTS.AUTH.LOGOUT)
-  } catch (error) {
-    console.error('Logout API error:', error)
-  } finally {
-    // Always clear local storage
-    removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-    removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-    removeStorageItem(STORAGE_KEYS.USER_INFO)
-  }
+  removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+  removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+  removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+  removeStorageItem(STORAGE_KEYS.USER)
 }
 
-/**
- * Đăng ký user mới
- * 
- * @param userData - Thông tin đăng ký (email, password, firstName, lastName)
- * @returns AuthResponse chứa accessToken, refreshToken và user info (nếu auto-login)
- * @throws Error nếu đăng ký thất bại
- */
-export const register = async (userData: RegisterData): Promise<AuthResponse> => {
-  try {
-    const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.REGISTER, userData)
-
-    // Store tokens and user info if registration includes auto-login
-    if (response.accessToken) {
-      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, response.accessToken)
-    }
-    if (response.refreshToken) {
-      setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken)
-    }
-    if (response.user) {
-      setStorageItem(STORAGE_KEYS.USER_INFO, response.user)
-    }
-
-    return response
-  } catch (error) {
-    console.error('Register error:', error)
-    throw error
-  }
-}
-
-/**
- * Đăng nhập bằng Google OAuth
- * 
- * @param token - Google OAuth token
- * @returns AuthResponse chứa accessToken, refreshToken và user info
- * @throws Error nếu đăng nhập thất bại
- */
-export const loginWithGoogle = async (token: string): Promise<AuthResponse> => {
-  try {
-    const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.GOOGLE_LOGIN, { token })
-
-    // Store tokens and user info
-    if (response.accessToken) {
-      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, response.accessToken)
-    }
-    if (response.refreshToken) {
-      setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken)
-    }
-    if (response.user) {
-      setStorageItem(STORAGE_KEYS.USER_INFO, response.user)
-    }
-
-    return response
-  } catch (error) {
-    console.error('Google login error:', error)
-    throw error
-  }
-}
-
-/**
- * Yêu cầu reset mật khẩu
- * 
- * @param email - Email của user cần reset mật khẩu
- * @returns Object chứa message xác nhận
- * @throws Error nếu gửi email thất bại
- */
-export const forgotPassword = async (email: string): Promise<{ message: string }> => {
-  try {
-    return await post<{ message: string }>(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, { email })
-  } catch (error) {
-    console.error('Forgot password error:', error)
-    throw error
-  }
-}
-
-/**
- * Reset mật khẩu với token
- * 
- * @param token - Token reset mật khẩu từ email
- * @param newPassword - Mật khẩu mới
- * @returns Object chứa message xác nhận
- * @throws Error nếu reset thất bại
- */
-export const resetPassword = async (
-  token: string,
-  newPassword: string
-): Promise<{ message: string }> => {
-  try {
-    return await post<{ message: string }>(API_ENDPOINTS.AUTH.RESET_PASSWORD, {
-      token,
-      newPassword,
-    })
-  } catch (error) {
-    console.error('Reset password error:', error)
-    throw error
-  }
-}
-
-/**
- * Làm mới access token
- * Sử dụng refresh token để lấy access token mới
- * 
- * @returns Object chứa accessToken mới
- * @throws Error nếu refresh thất bại (sẽ xóa tokens)
- */
-export const refreshToken = async (): Promise<{ accessToken: string }> => {
-  try {
-    const refreshTokenValue = getStorageItem<string>(STORAGE_KEYS.REFRESH_TOKEN)
-    if (!refreshTokenValue) {
-      throw new Error('No refresh token available')
-    }
-
-    const response = await post<{ accessToken: string }>(API_ENDPOINTS.AUTH.REFRESH, {
-      refreshToken: refreshTokenValue,
-    })
-
-    if (response.accessToken) {
-      setStorageItem(STORAGE_KEYS.ACCESS_TOKEN, response.accessToken)
-    }
-
-    return response
-  } catch (error) {
-    console.error('Refresh token error:', error)
-    // Clear tokens on refresh failure
-    removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-    removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-    throw error
-  }
-}
-
+export const getCurrentUser = (): AuthUser | null => getStorageItem<AuthUser>(STORAGE_KEYS.USER)

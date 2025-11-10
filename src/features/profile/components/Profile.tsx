@@ -28,7 +28,7 @@ const { Title } = Typography
  */
 function Profile(): React.ReactElement {
   const [user] = useState<User | null>(() => {
-    return getStorageItem<User>(STORAGE_KEYS.USER_INFO)
+    return getStorageItem<User>(STORAGE_KEYS.USER)
   })
 
   const tabItems: TabsProps['items'] = [

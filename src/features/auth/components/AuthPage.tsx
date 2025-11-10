@@ -1,33 +1,22 @@
-// 1. React imports
 import { useState } from 'react'
-
-// 2. Third-party libraries
 import { ConfigProvider } from 'antd'
-
-// 3. Internal imports - Components
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
-
-// 4. Types (với import type)
-import type { AuthPageProps, AuthMode, AuthResponse } from '../types'
-
-// 5. Styles (cuối cùng)
 import './Login.css'
+import type { AuthResponse } from '../services/authService'
 
-/**
- * Auth Page Component
- * Trang xác thực chính với các form: Đăng nhập, Đăng ký và Quên mật khẩu
- * 
- * @param onLoginSuccess - Callback khi đăng nhập thành công
- */
-function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
-  const [authMode, setAuthMode] = useState<AuthMode>('login')
+type Mode = 'login' | 'register' | 'forgotPassword'
 
-  const handleLoginSuccess = (response: AuthResponse): void => {
-    if (onLoginSuccess) {
-      onLoginSuccess(response)
-    }
+type Props = {
+  onLoginSuccess?: (res: unknown) => void
+}
+
+function AuthPage({ onLoginSuccess }: Props) {
+  const [authMode, setAuthMode] = useState<Mode>('login')
+
+  const handleLoginSuccess = (response: unknown) => {
+    onLoginSuccess?.(response)
   }
 
   const handleRegisterSuccess = (response: AuthResponse): void => {
@@ -85,4 +74,3 @@ function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
 }
 
 export default AuthPage
-

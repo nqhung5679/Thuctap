@@ -1114,7 +1114,7 @@ export const login = async (credentials: LoginCredentials): Promise<AuthResponse
       setStorageItem(STORAGE_KEYS.REFRESH_TOKEN, response.refreshToken)
     }
     if (response.user) {
-      setStorageItem(STORAGE_KEYS.USER_INFO, response.user)
+      setStorageItem(STORAGE_KEYS.USER, response.user)
     }
 
     return response
@@ -1136,7 +1136,7 @@ export const logout = async (): Promise<void> => {
     // Luôn xóa token dù API call thành công hay thất bại
     removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
     removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-    removeStorageItem(STORAGE_KEYS.USER_INFO)
+    removeStorageItem(STORAGE_KEYS.USER)
   }
 }
 ```

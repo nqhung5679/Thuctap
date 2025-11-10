@@ -3,9 +3,6 @@ export {
   logout,
   register,
   loginWithGoogle,
-  forgotPassword,
-  resetPassword,
-  refreshToken,
-  loginAsDemo,
+  forgotPassword
 } from './authService'
 

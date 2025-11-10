@@ -56,5 +56,14 @@ export interface AuthPageProps {
   onLoginSuccess?: (response: AuthResponse) => void
 }
 
+export interface Props {
+  onSuccess?: (res: unknown) => void
+  onError?: (err: unknown) => void
+  onSwitchToLogin?: () => void
+}
+
+export interface ForgotFields {
+  email: string
+}
 export type AuthMode = 'login' | 'register' | 'forgotPassword'
 
