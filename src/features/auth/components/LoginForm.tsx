@@ -119,16 +119,9 @@ function LoginForm({
   }
 
   return (
-    <Card
-      style={{
-        width: '100%',
-        margin: '0 auto',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-        borderRadius: '8px',
-      }}
-    >
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <div style={{ textAlign: 'center' }}>
+    <Card className="login-form-card">
+      <Space direction="vertical" size="large" className="login-form-space">
+        <div className="login-form-header">
           <Title level={2}>Sign In</Title>
           <Text type="secondary">Please enter your login credentials</Text>
         </div>
@@ -169,7 +162,7 @@ function LoginForm({
           </Form.Item>
 
           <Form.Item>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="login-form-remember-container">
               <Form.Item<LoginFormValues> name="remember" valuePropName="checked" noStyle>
                 <Checkbox>Remember me</Checkbox>
               </Form.Item>
@@ -191,7 +184,7 @@ function LoginForm({
               htmlType="submit"
               loading={loading}
               block
-              style={{ marginTop: 8 }}
+              className="login-form-submit-button"
             >
               Sign In
             </Button>
@@ -206,16 +199,12 @@ function LoginForm({
           loading={googleLoading}
           block
           size="large"
-          style={{
-            marginBottom: 16,
-            borderColor: '#db4437',
-            color: '#db4437',
-          }}
+          className="login-form-google-button"
         >
           Sign in with Google
         </Button>
 
-        <div style={{ textAlign: 'center' }}>
+        <div className="login-form-footer">
           <Text>
             Don't have an account?{' '}
             <Typography.Link

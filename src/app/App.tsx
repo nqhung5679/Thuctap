@@ -129,7 +129,7 @@ function App(): React.ReactElement {
           element={
             <PrivateRoute>
               <UserLayout>
-                <div style={{ padding: '24px', textAlign: 'center' }}>
+                <div className="page-content">
                   <Title level={2}>Resources</Title>
                   <Paragraph>Coming soon...</Paragraph>
                 </div>
@@ -142,7 +142,7 @@ function App(): React.ReactElement {
           element={
             <PrivateRoute>
               <UserLayout>
-                <div style={{ padding: '24px', textAlign: 'center' }}>
+                <div className="page-content">
                   <Title level={2}>Support</Title>
                   <Paragraph>Coming soon...</Paragraph>
                 </div>

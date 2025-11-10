@@ -50,6 +50,53 @@
   background: #ffffff !important;
 }
 
+/* Login Form Card */
+.login-form-card {
+  width: 100%;
+  margin: 0 auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+}
+
+/* Login Form Space Container */
+.login-form-space {
+  width: 100%;
+}
+
+/* Login Form Header */
+.login-form-header {
+  text-align: center;
+}
+
+/* Login Form Footer */
+.login-form-footer {
+  text-align: center;
+}
+
+/* Remember Me and Forgot Password Container */
+.login-form-remember-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Submit Button */
+.login-form-submit-button {
+  margin-top: 8px;
+}
+
+/* Google Login Button */
+.login-form-google-button {
+  margin-bottom: 16px;
+}
+
+.login-form-google-button,
+.login-form-google-button:hover,
+.login-form-google-button:focus {
+  border-color: #db4437 !important;
+  color: #db4437 !important;
+}
+
 /* Responsive for smaller screens */
 @media (max-width: 768px) {
   .login-container {
