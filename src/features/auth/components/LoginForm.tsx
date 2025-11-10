@@ -1,38 +1,71 @@
+// 1. React imports
 import { useState } from 'react'
+
+// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
+import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
+
+// 3. Internal imports - Services
 import { login, loginWithGoogle } from '../services/authService'
+
+// 4. Types (với import type)
+import type { LoginFormProps, LoginCredentials } from '../types'
+
+// 5. Styles (cuối cùng)
+import './Login.css'
 
 const { Title, Text } = Typography
 
+interface LoginFormValues {
+  email: string
+  password: string
+  remember?: boolean
+}
+
 /**
  * Login Form Component
- * Handles user authentication
+ * Xử lý đăng nhập user
+ * 
+ * @param onSuccess - Callback khi đăng nhập thành công
+ * @param onError - Callback khi đăng nhập thất bại
+ * @param onSwitchToRegister - Callback để chuyển sang form đăng ký
+ * @param onForgotPassword - Callback để chuyển sang form quên mật khẩu
  */
-function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }) {
-  const [form] = Form.useForm()
-  const [loading, setLoading] = useState(false)
-  const [googleLoading, setGoogleLoading] = useState(false)
+function LoginForm({
+  onSuccess,
+  onError,
+  onSwitchToRegister,
+  onForgotPassword,
+}: LoginFormProps): React.ReactElement {
+  // Hooks với type annotations
+  const [form] = Form.useForm<LoginFormValues>()
+  const [loading, setLoading] = useState<boolean>(false)
+  const [googleLoading, setGoogleLoading] = useState<boolean>(false)
 
-  const handleSubmit = async (values) => {
+  const handleSubmit: FormProps<LoginFormValues>['onFinish'] = async (values) => {
     setLoading(true)
     try {
       // Trim email before submission
-      const trimmedValues = {
+      const trimmedValues: LoginCredentials = {
         ...values,
-        email: values.email?.trim(),
+        email: values.email?.trim() ?? '',
+        remember: values.remember,
       }
       const response = await login(trimmedValues)
       message.success('Login successful!')
-      
+
       // Call success callback if provided
       if (onSuccess) {
         onSuccess(response)
       }
     } catch (error) {
-      const errorMessage = error?.data?.message || error?.message || 'Login failed. Please try again!'
+      const errorMessage =
+        (error as { data?: { message?: string }; message?: string })?.data?.message ||
+        (error as { message?: string })?.message ||
+        'Login failed. Please try again!'
       message.error(errorMessage)
-      
+
       // Call error callback if provided
       if (onError) {
         onError(error)
@@ -42,18 +75,18 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
     }
   }
 
-  const handleGoogleLogin = async () => {
+  const handleGoogleLogin = async (): Promise<void> => {
     setGoogleLoading(true)
     try {
       // Note: In production, you would use Google OAuth library
       // This is a placeholder for the Google OAuth flow
       // You need to implement Google OAuth client-side first, then send token to backend
-      
+
       // Example: Using Google Identity Services (gsi)
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
-          callback: async (response) => {
+          callback: async (response: { credential: string }) => {
             try {
               const result = await loginWithGoogle(response.credential)
               message.success('Google login successful!')
@@ -70,7 +103,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
             }
           },
         })
-        
+
         window.google.accounts.id.prompt()
       } else {
         // Fallback: Redirect to backend Google OAuth endpoint
@@ -86,16 +119,9 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
   }
 
   return (
-    <Card
-      style={{
-        width: '100%',
-        margin: '0 auto',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-        borderRadius: '8px',
-      }}
-    >
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <div style={{ textAlign: 'center' }}>
+    <Card className="login-form-card">
+      <Space direction="vertical" size="large" className="login-form-space">
+        <div className="login-form-header">
           <Title level={2}>Sign In</Title>
           <Text type="secondary">Please enter your login credentials</Text>
         </div>
@@ -108,25 +134,22 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
           size="large"
           autoComplete="off"
         >
-          <Form.Item
+          <Form.Item<LoginFormValues>
             name="email"
             label="Email"
             rules={[
               { required: true, message: 'Please enter your email!' },
-              { 
-                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/, 
-                message: 'Invalid email format!' 
+              {
+                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                message: 'Invalid email format!',
               },
               { max: 255, message: 'Email must not exceed 255 characters!' },
             ]}
           >
-            <Input
-              prefix={<UserOutlined />}
-              placeholder="Enter your email"
-            />
+            <Input prefix={<UserOutlined />} placeholder="Enter your email" />
           </Form.Item>
 
-          <Form.Item
+          <Form.Item<LoginFormValues>
             name="password"
             label="Password"
             rules={[
@@ -135,18 +158,21 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
               { max: 100, message: 'Password must not exceed 100 characters!' },
             ]}
           >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Enter your password"
-            />
+            <Input.Password prefix={<LockOutlined />} placeholder="Enter your password" />
           </Form.Item>
 
           <Form.Item>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Form.Item name="remember" valuePropName="checked" noStyle>
+            <div className="login-form-remember-container">
+              <Form.Item<LoginFormValues> name="remember" valuePropName="checked" noStyle>
                 <Checkbox>Remember me</Checkbox>
               </Form.Item>
-              <a href="#" onClick={(e) => { e.preventDefault(); onForgotPassword?.() }}>
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault()
+                  onForgotPassword?.()
+                }}
+              >
                 Forgot password?
               </a>
             </div>
@@ -158,7 +184,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
               htmlType="submit"
               loading={loading}
               block
-              style={{ marginTop: 8 }}
+              className="login-form-submit-button"
             >
               Sign In
             </Button>
@@ -173,21 +199,22 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword })
           loading={googleLoading}
           block
           size="large"
-          style={{
-            marginBottom: 16,
-            borderColor: '#db4437',
-            color: '#db4437',
-          }}
+          className="login-form-google-button"
         >
           Sign in with Google
         </Button>
 
-        <div style={{ textAlign: 'center' }}>
+        <div className="login-form-footer">
           <Text>
             Don't have an account?{' '}
-            <a href="#" onClick={(e) => { e.preventDefault(); onSwitchToRegister?.() }}>
+            <Typography.Link
+              onClick={(e) => {
+                e.preventDefault()
+                onSwitchToRegister?.()
+              }}
+            >
               Sign up now
-            </a>
+            </Typography.Link>
           </Text>
         </div>
       </Space>
