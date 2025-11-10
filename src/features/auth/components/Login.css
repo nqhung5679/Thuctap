@@ -1,0 +1,111 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 40px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 500px;
+  min-width: 400px;
+  position: relative;
+  z-index: 1;
+}
+
+
+/* Hide default asterisk on the left - ConfigProvider handles the right side asterisk */
+.login-container .ant-form-item-required::before {
+  display: none !important;
+  content: none !important;
+}
+
+/* Ensure input fields have white background */
+.login-container .ant-input,
+.login-container .ant-input-affix-wrapper {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+
+.login-container .ant-input-affix-wrapper:hover,
+.login-container .ant-input-affix-wrapper-focused {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+
+/* Login Form Card */
+.login-form-card {
+  width: 100%;
+  margin: 0 auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+}
+
+/* Login Form Space Container */
+.login-form-space {
+  width: 100%;
+}
+
+/* Login Form Header */
+.login-form-header {
+  text-align: center;
+}
+
+/* Login Form Footer */
+.login-form-footer {
+  text-align: center;
+}
+
+/* Remember Me and Forgot Password Container */
+.login-form-remember-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Submit Button */
+.login-form-submit-button {
+  margin-top: 8px;
+}
+
+/* Google Login Button */
+.login-form-google-button {
+  margin-bottom: 16px;
+}
+
+.login-form-google-button,
+.login-form-google-button:hover,
+.login-form-google-button:focus {
+  border-color: #db4437 !important;
+  color: #db4437 !important;
+}
+
+/* Responsive for smaller screens */
+@media (max-width: 768px) {
+  .login-container {
+    min-width: unset;
+    max-width: 100%;
+  }
+  
+  .login-page {
+    padding: 20px 10px;
+  }
+}
+
