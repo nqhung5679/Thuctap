@@ -8,6 +8,8 @@ services:
       - "5173:5173"
     environment:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:7000}
+    networks:          
+      - publish        
     develop:
       watch:
         - action: sync
@@ -17,3 +19,9 @@ services:
             - node_modules/
         - action: rebuild
           path: package.json
+
+# Khai báo mạng lấy tên từ file .env
+networks:
+  publish:
+    external: true     
+    name: ${PUBLISH_NET}
