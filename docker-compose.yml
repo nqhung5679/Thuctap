@@ -1,0 +1,19 @@
+services:
+  frontend:
+    build:
+      context: .
+      target: runner
+    container_name: roadmap-dev-server
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:7000}
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - node_modules/
+        - action: rebuild
+          path: package.json
