@@ -1,17 +1,10 @@
-# Filename: Dockerfile.deps
-# Mục đích: Tạo ra một Image nền đã có sẵn node_modules
-
 FROM node:20-alpine
 
 WORKDIR /app
 
-# Cài thư viện hệ thống (nếu cần)
 RUN apk add --no-cache libc6-compat
 
-# Copy file package
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 
 # Cài đặt dependencies
 RUN npm ci
-
-# Kết quả: Image này sẽ chứa sẵn /app/node_modules

@@ -1,13 +1,8 @@
-# Filename: Dockerfile.run
-# Mục đích: Copy code nguồn và chạy server
-
-# QUAN TRỌNG: FROM cái tên image mà chúng ta sẽ đặt ở Bước 3
 FROM roadmap-deps:latest
 
 WORKDIR /app
 ENV NODE_ENV=development
 
-# Vì Image nền đã có node_modules rồi, ta chỉ cần copy code nguồn vào
 COPY . .
 
 EXPOSE 5173
