@@ -2,14 +2,14 @@ services:
   frontend:
     build:
       context: .
-      target: runner
+      dockerfile: Dockerfile.run  # <--- Trỏ vào file Run
     container_name: roadmap-dev-server
     ports:
       - "5173:5173"
     environment:
       - VITE_API_URL=${VITE_API_URL:-http://localhost:7000}
-    networks:          
-      - publish        
+    networks:
+      - publish
     develop:
       watch:
         - action: sync
@@ -20,8 +20,8 @@ services:
         - action: rebuild
           path: package.json
 
-# Khai báo mạng lấy tên từ file .env
+
 networks:
   publish:
-    external: true     
+    external: true
     name: ${PUBLISH_NET}
