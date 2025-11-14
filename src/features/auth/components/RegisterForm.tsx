@@ -109,6 +109,7 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Form.Item
             name="email"
             label="Email"
+            normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your email!' },
               {

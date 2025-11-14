@@ -18,5 +18,11 @@ export default defineConfig({
       '@/app': path.resolve(__dirname, './src/app'),
     },
   },
+  test: {
+    globals: true,
+    environment: 'happy-dom',
+    setupFiles: './src/tests/setup.ts',
+    css: true,
+  },
 })
 
