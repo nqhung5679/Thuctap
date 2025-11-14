@@ -2,6 +2,8 @@
  * Application constants
  */
 
+import { profile } from "console"
+
 // API endpoints
 export const API_ENDPOINTS = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
@@ -21,10 +23,18 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
-  DASHBOARD: '/dashboard',
-  PROFILE: '/profile',
-  RESOURCES: '/resources',
-  SUPPORT: '/support',
+  FORGOT_PASSWORD: '/forgot-password',
+  USER: {
+    DASHBOARD: '/user/dashboard',
+    PROFILE: '/user/profile',
+    RESOURCES: '/user/resources',
+    SUPPORT: '/user/support',
+  },
+  // Legacy routes (for backward compatibility)
+  DASHBOARD: '/user/dashboard',
+  PROFILE: '/user/profile',
+  RESOURCES: '/user/resources',
+  SUPPORT: '/user/support',
 } as const
 
 // Storage keys

@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ConfigProvider } from 'antd'
+import { useLocation, useNavigate } from 'react-router-dom'
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
+import { ROUTES } from '@/shared/constants'
 import './Login.css'
 import type { AuthResponse } from '../services/authService'
 
@@ -13,7 +15,20 @@ type Props = {
 }
 
 function AuthPage({ onLoginSuccess }: Props) {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [authMode, setAuthMode] = useState<Mode>('login')
+
+  // Sync auth mode with URL
+  useEffect(() => {
+    if (location.pathname === ROUTES.REGISTER) {
+      setAuthMode('register')
+    } else if (location.pathname === ROUTES.FORGOT_PASSWORD) {
+      setAuthMode('forgotPassword')
+    } else {
+      setAuthMode('login')
+    }
+  }, [location.pathname])
 
   const handleLoginSuccess = (response: unknown) => {
     onLoginSuccess?.(response)
@@ -24,9 +39,11 @@ function AuthPage({ onLoginSuccess }: Props) {
     if (response.accessToken) {
       // Auto-login if registration returns token
       handleLoginSuccess(response)
+      // Redirect will be handled by RegisterForm
     } else {
       // Switch to login form if manual login required
       setAuthMode('login')
+      navigate(ROUTES.LOGIN, { replace: true })
     }
   }
 
@@ -53,18 +70,30 @@ function AuthPage({ onLoginSuccess }: Props) {
           {authMode === 'register' ? (
             <RegisterForm
               onSuccess={handleRegisterSuccess}
-              onSwitchToLogin={() => setAuthMode('login')}
+              onSwitchToLogin={() => {
+                setAuthMode('login')
+                navigate(ROUTES.LOGIN, { replace: true })
+              }}
             />
           ) : authMode === 'forgotPassword' ? (
             <ForgotPasswordForm
               onSuccess={handleForgotPasswordSuccess}
-              onSwitchToLogin={() => setAuthMode('login')}
+              onSwitchToLogin={() => {
+                setAuthMode('login')
+                navigate(ROUTES.LOGIN, { replace: true })
+              }}
             />
           ) : (
             <LoginForm
               onSuccess={handleLoginSuccess}
-              onSwitchToRegister={() => setAuthMode('register')}
-              onForgotPassword={() => setAuthMode('forgotPassword')}
+              onSwitchToRegister={() => {
+                setAuthMode('register')
+                navigate(ROUTES.REGISTER, { replace: true })
+              }}
+              onForgotPassword={() => {
+                setAuthMode('forgotPassword')
+                navigate(ROUTES.FORGOT_PASSWORD, { replace: true })
+              }}
             />
           )}
         </div>

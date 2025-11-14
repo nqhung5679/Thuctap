@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
 import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { login, loginWithGoogle, AuthResponse } from '../services/authService'
+import { ROUTES } from '@/shared/constants'
 
 import './Login.css'
 
@@ -25,6 +27,8 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
   const [form] = Form.useForm<LoginFields>()
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
 
   const handleSubmit : FormProps<LoginFields>['onFinish'] = async (values) => {
     setLoading(true)
@@ -32,6 +36,10 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
       const res = await login({ email: values.email, password: values.password })
       message.success('Signed in successfully')
       onSuccess?.(res)
+      
+      // Redirect to dashboard or previous location
+      const from = (location.state as { from?: { pathname: string } })?.from?.pathname
+      navigate(from || ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
       console.error('Login error:', err)
       const e = err as any

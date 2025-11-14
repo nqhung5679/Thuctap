@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox } from 'antd'
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons'
+import { useNavigate } from 'react-router-dom'
 import { register, AuthResponse } from '../services/authService'
+import { ROUTES } from '@/shared/constants'
 
 const { Title, Text } = Typography
 
@@ -23,6 +25,7 @@ type RegisterFields = {
 function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
   const [form] = Form.useForm<RegisterFields>()
   const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
 
   const handleSubmit = async (values: RegisterFields) => {
     setLoading(true)
@@ -35,6 +38,9 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
       })
       message.success('Account created successfully')
       onSuccess?.(res)
+      
+      // Redirect to dashboard after successful registration
+      navigate(ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
       console.error('Register error:', err)
       const e = err as any

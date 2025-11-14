@@ -9,7 +9,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 
 // 3. Internal imports - Services/Utils
 import { logout } from '@/features/auth/services'
-import { STORAGE_KEYS } from '@/shared/constants'
+import { ROUTES, STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem, removeStorageItem } from '@/shared/utils'
 
 // 4. Types
@@ -53,12 +53,12 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
       window.dispatchEvent(new Event('logout'))
 
       // Navigate to login page
-      navigate('/login', { replace: true })
+      navigate(ROUTES.LOGIN, { replace: true })
     }
   }
 
   const handleProfileClick = (): void => {
-    navigate('/profile')
+    navigate(ROUTES.USER.PROFILE)
   }
 
   const userMenuItems: MenuProps['items'] = [
@@ -81,27 +81,21 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
 
   const navItems = [
     {
-      key: '/dashboard',
+      key: ROUTES.USER.DASHBOARD,
       label: 'Roadmaps',
     },
     {
-      key: '/resources',
+      key: ROUTES.USER.RESOURCES,
       label: 'Resources',
     },
     {
-      key: '/support',
+      key: ROUTES.USER.SUPPORT,
       label: 'Support',
     },
   ]
 
   const handleNavClick = ({ key }: { key: string }): void => {
-    if (key === '/dashboard') {
-      navigate('/dashboard')
-    } else if (key === '/resources') {
-      navigate('/resources')
-    } else if (key === '/support') {
-      navigate('/support')
-    }
+    navigate(key)
   }
 
   return (
