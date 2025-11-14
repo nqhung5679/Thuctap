@@ -1,0 +1,10 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat
+
+COPY package.json package-lock.json ./
+
+# Cài đặt dependencies
+RUN npm ci
