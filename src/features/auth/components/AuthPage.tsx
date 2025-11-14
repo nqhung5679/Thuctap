@@ -1,33 +1,37 @@
-// 1. React imports
-import { useState } from 'react'
-
-// 2. Third-party libraries
+import { useEffect, useState } from 'react'
 import { ConfigProvider } from 'antd'
-
-// 3. Internal imports - Components
+import { useLocation, useNavigate } from 'react-router-dom'
 import LoginForm from './LoginForm'
 import RegisterForm from './RegisterForm'
 import ForgotPasswordForm from './ForgotPasswordForm'
-
-// 4. Types (với import type)
-import type { AuthPageProps, AuthMode, AuthResponse } from '../types'
-
-// 5. Styles (cuối cùng)
+import { ROUTES } from '@/shared/constants'
 import './Login.css'
+import type { AuthResponse } from '../services/authService'
 
-/**
- * Auth Page Component
- * Trang xác thực chính với các form: Đăng nhập, Đăng ký và Quên mật khẩu
- * 
- * @param onLoginSuccess - Callback khi đăng nhập thành công
- */
-function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
-  const [authMode, setAuthMode] = useState<AuthMode>('login')
+type Mode = 'login' | 'register' | 'forgotPassword'
 
-  const handleLoginSuccess = (response: AuthResponse): void => {
-    if (onLoginSuccess) {
-      onLoginSuccess(response)
+type Props = {
+  onLoginSuccess?: (res: unknown) => void
+}
+
+function AuthPage({ onLoginSuccess }: Props) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [authMode, setAuthMode] = useState<Mode>('login')
+
+  // Sync auth mode with URL
+  useEffect(() => {
+    if (location.pathname === ROUTES.REGISTER) {
+      setAuthMode('register')
+    } else if (location.pathname === ROUTES.FORGOT_PASSWORD) {
+      setAuthMode('forgotPassword')
+    } else {
+      setAuthMode('login')
     }
+  }, [location.pathname])
+
+  const handleLoginSuccess = (response: unknown) => {
+    onLoginSuccess?.(response)
   }
 
   const handleRegisterSuccess = (response: AuthResponse): void => {
@@ -35,9 +39,11 @@ function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
     if (response.accessToken) {
       // Auto-login if registration returns token
       handleLoginSuccess(response)
+      // Redirect will be handled by RegisterForm
     } else {
       // Switch to login form if manual login required
       setAuthMode('login')
+      navigate(ROUTES.LOGIN, { replace: true })
     }
   }
 
@@ -64,18 +70,30 @@ function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
           {authMode === 'register' ? (
             <RegisterForm
               onSuccess={handleRegisterSuccess}
-              onSwitchToLogin={() => setAuthMode('login')}
+              onSwitchToLogin={() => {
+                setAuthMode('login')
+                navigate(ROUTES.LOGIN, { replace: true })
+              }}
             />
           ) : authMode === 'forgotPassword' ? (
             <ForgotPasswordForm
               onSuccess={handleForgotPasswordSuccess}
-              onSwitchToLogin={() => setAuthMode('login')}
+              onSwitchToLogin={() => {
+                setAuthMode('login')
+                navigate(ROUTES.LOGIN, { replace: true })
+              }}
             />
           ) : (
             <LoginForm
               onSuccess={handleLoginSuccess}
-              onSwitchToRegister={() => setAuthMode('register')}
-              onForgotPassword={() => setAuthMode('forgotPassword')}
+              onSwitchToRegister={() => {
+                setAuthMode('register')
+                navigate(ROUTES.REGISTER, { replace: true })
+              }}
+              onForgotPassword={() => {
+                setAuthMode('forgotPassword')
+                navigate(ROUTES.FORGOT_PASSWORD, { replace: true })
+              }}
             />
           )}
         </div>
@@ -85,4 +103,3 @@ function AuthPage({ onLoginSuccess }: AuthPageProps): React.ReactElement {
 }
 
 export default AuthPage
-

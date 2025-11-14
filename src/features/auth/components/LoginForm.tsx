@@ -1,123 +1,63 @@
-// 1. React imports
 import { useState } from 'react'
-
-// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
 import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { login, loginWithGoogle, AuthResponse } from '../services/authService'
+import { ROUTES } from '@/shared/constants'
 
-// 3. Internal imports - Services
-import { login, loginWithGoogle } from '../services/authService'
-
-// 4. Types (với import type)
-import type { LoginFormProps, LoginCredentials } from '../types'
-
-// 5. Styles (cuối cùng)
 import './Login.css'
 
 const { Title, Text } = Typography
 
-interface LoginFormValues {
+type Props = {
+  onSuccess?: (res: AuthResponse) => void
+  onError?: (err: unknown) => void
+  onSwitchToRegister?: () => void
+  onForgotPassword?: () => void
+}
+
+type LoginFields = {
   email: string
   password: string
   remember?: boolean
 }
 
-/**
- * Login Form Component
- * Xử lý đăng nhập user
- * 
- * @param onSuccess - Callback khi đăng nhập thành công
- * @param onError - Callback khi đăng nhập thất bại
- * @param onSwitchToRegister - Callback để chuyển sang form đăng ký
- * @param onForgotPassword - Callback để chuyển sang form quên mật khẩu
- */
-function LoginForm({
-  onSuccess,
-  onError,
-  onSwitchToRegister,
-  onForgotPassword,
-}: LoginFormProps): React.ReactElement {
-  // Hooks với type annotations
-  const [form] = Form.useForm<LoginFormValues>()
-  const [loading, setLoading] = useState<boolean>(false)
-  const [googleLoading, setGoogleLoading] = useState<boolean>(false)
+function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }: Props) {
+  const [form] = Form.useForm<LoginFields>()
+  const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const handleSubmit: FormProps<LoginFormValues>['onFinish'] = async (values) => {
+  const handleSubmit : FormProps<LoginFields>['onFinish'] = async (values) => {
     setLoading(true)
     try {
-      // Trim email before submission
-      const trimmedValues: LoginCredentials = {
-        ...values,
-        email: values.email?.trim() ?? '',
-        remember: values.remember,
-      }
-      const response = await login(trimmedValues)
-      message.success('Login successful!')
-
-      // Call success callback if provided
-      if (onSuccess) {
-        onSuccess(response)
-      }
-    } catch (error) {
-      const errorMessage =
-        (error as { data?: { message?: string }; message?: string })?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Login failed. Please try again!'
-      message.error(errorMessage)
-
-      // Call error callback if provided
-      if (onError) {
-        onError(error)
-      }
+      const res = await login({ email: values.email, password: values.password })
+      message.success('Signed in successfully')
+      onSuccess?.(res)
+      
+      // Redirect to dashboard or previous location
+      const from = (location.state as { from?: { pathname: string } })?.from?.pathname
+      navigate(from || ROUTES.USER.DASHBOARD, { replace: true })
+    } catch (err) {
+      console.error('Login error:', err)
+      const e = err as any
+      message.error(e?.data?.message || e?.message || 'Sign in failed')
+      onError?.(err)
     } finally {
       setLoading(false)
     }
   }
 
-  const handleGoogleLogin = async (): Promise<void> => {
+  const handleGoogleLogin = () => {
     setGoogleLoading(true)
     try {
-      // Note: In production, you would use Google OAuth library
-      // This is a placeholder for the Google OAuth flow
-      // You need to implement Google OAuth client-side first, then send token to backend
-
-      // Example: Using Google Identity Services (gsi)
-      if (window.google?.accounts?.id) {
-        window.google.accounts.id.initialize({
-          client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
-          callback: async (response: { credential: string }) => {
-            try {
-              const result = await loginWithGoogle(response.credential)
-              message.success('Google login successful!')
-              if (onSuccess) {
-                onSuccess(result)
-              }
-            } catch (error) {
-              message.error('Google login failed!')
-              if (onError) {
-                onError(error)
-              }
-            } finally {
-              setGoogleLoading(false)
-            }
-          },
-        })
-
-        window.google.accounts.id.prompt()
-      } else {
-        // Fallback: Redirect to backend Google OAuth endpoint
-        // Note: This will cause a full page redirect, so loading state won't be cleared
-        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api'
-        window.location.href = `${apiBaseUrl}/auth/google`
-      }
-    } catch (error) {
-      console.error('Google login error:', error)
-      message.error('Unable to login with Google. Please try again!')
+      loginWithGoogle()
+    } finally {
       setGoogleLoading(false)
     }
   }
-
   return (
     <Card className="login-form-card">
       <Space direction="vertical" size="large" className="login-form-space">
@@ -134,7 +74,7 @@ function LoginForm({
           size="large"
           autoComplete="off"
         >
-          <Form.Item<LoginFormValues>
+          <Form.Item<LoginFields>
             name="email"
             label="Email"
             rules={[
@@ -149,7 +89,7 @@ function LoginForm({
             <Input prefix={<UserOutlined />} placeholder="Enter your email" />
           </Form.Item>
 
-          <Form.Item<LoginFormValues>
+          <Form.Item<LoginFields>
             name="password"
             label="Password"
             rules={[
@@ -163,7 +103,7 @@ function LoginForm({
 
           <Form.Item>
             <div className="login-form-remember-container">
-              <Form.Item<LoginFormValues> name="remember" valuePropName="checked" noStyle>
+              <Form.Item<LoginFields> name="remember" valuePropName="checked" noStyle>
                 <Checkbox>Remember me</Checkbox>
               </Form.Item>
               <a

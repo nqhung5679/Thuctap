@@ -1,140 +1,78 @@
 /**
- * Base API service
- * Handles common API operations and configuration
+ * Base API service (TypeScript)
  */
 
-import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
-import { getStorageItem, removeStorageItem } from '@/shared/utils'
-import { parseJSON, isSuccessResponse, handleApiError } from '@/shared/utils/http'
+import { API_ENDPOINTS, STORAGE_KEYS, HTTP_STATUS } from '../shared/constants'
+import { getStorageItem, removeStorageItem } from '../shared/utils'
+import { parseJSON, isSuccessResponse, handleApiError, joinURL } from '../shared/utils/http'
 
-interface RequestOptions extends RequestInit {
-  headers?: Record<string, string>
-}
+export const getBaseURL = (): string => API_ENDPOINTS.BASE_URL
 
-/**
- * Get base URL for API requests
- */
-export const getBaseURL = (): string => {
-  return API_ENDPOINTS.BASE_URL
-}
+type ApiOptions = RequestInit & { skipAuth?: boolean }
 
-/**
- * Get default headers for API requests
- */
-export const getDefaultHeaders = (): Record<string, string> => {
+const buildHeaders = (extra: Record<string, string> = {}): HeadersInit => {
   const headers: Record<string, string> = {
+    Accept: 'application/json',
     'Content-Type': 'application/json',
+    ...extra,
   }
-
   const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
+  const tokenType = getStorageItem<string>(STORAGE_KEYS.TOKEN_TYPE) || 'Bearer'
+  if (token) headers.Authorization = `${tokenType} ${token}`
   return headers
 }
 
-/**
- * Make API request
- */
-export const apiRequest = async <T = unknown>(
-  endpoint: string,
-  options: RequestOptions = {}
-): Promise<T> => {
-  const url = `${getBaseURL()}${endpoint}`
-  const config: RequestInit = {
-    ...options,
-    headers: {
-      ...getDefaultHeaders(),
-      ...options.headers,
-    },
-  }
+export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOptions = {}): Promise<T> => {
+  const url = joinURL(getBaseURL(), endpoint)
+  const { headers, body, skipAuth, ...rest } = options
 
-  try {
-    const response = await fetch(url, config)
-
-    if (!isSuccessResponse(response)) {
-      // Handle 401 Unauthorized - clear tokens and redirect to login
-      if (response.status === 401) {
-        removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-        removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-        // Redirect to login page
-        window.location.href = '/login'
-        throw await handleApiError(response)
-      }
-
-      throw await handleApiError(response)
-    }
-
-    const result = await parseJSON<T>(response)
-    if (result === null) {
-      throw new Error('Failed to parse response')
-    }
-    return result
-  } catch (error) {
-    console.error('API request error:', error)
-    throw error
-  }
-}
-
-/**
- * GET request
- */
-export const get = async <T = unknown>(
-  endpoint: string,
-  params: Record<string, string | number | boolean> = {}
-): Promise<T> => {
-  const queryString = new URLSearchParams(
-    Object.entries(params).reduce(
-      (acc, [key, value]) => {
-        acc[key] = String(value)
-        return acc
-      },
-      {} as Record<string, string>
-    )
-  ).toString()
-  const url = queryString ? `${endpoint}?${queryString}` : endpoint
-  return apiRequest<T>(url, {
+  const init: RequestInit = {
     method: 'GET',
-  })
+    credentials: 'omit',
+    ...rest,
+    headers: buildHeaders((headers as Record<string, string>) || {}),
+  }
+
+  if (body != null) {
+    init.body = typeof body === 'string' ? body : JSON.stringify(body)
+  }
+
+  const response = await fetch(url, init)
+
+  if (isSuccessResponse(response)) {
+    if (response.status === HTTP_STATUS.NO_CONTENT) return null as T
+    return (await parseJSON<T>(response)) as T
+  }
+
+  if (response.status === HTTP_STATUS.UNAUTHORIZED && !skipAuth) {
+    removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+    removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+    removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+  }
+
+  throw await handleApiError(response)
 }
 
-/**
- * POST request
- */
-export const post = async <T = unknown>(endpoint: string, data: unknown = {}): Promise<T> => {
-  return apiRequest<T>(endpoint, {
-    method: 'POST',
-    body: JSON.stringify(data),
-  })
+export const get = async <T = unknown>(endpoint: string, params?: Record<string, string | number | boolean | undefined | null>): Promise<T> => {
+  let ep = endpoint
+  if (params && typeof params === 'object') {
+    const url = new URL(joinURL(getBaseURL(), endpoint))
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null) url.searchParams.append(k, String(v))
+    })
+    ep = url.toString()
+  }
+  return apiRequest<T>(ep, { method: 'GET' })
 }
 
-/**
- * PUT request
- */
-export const put = async <T = unknown>(endpoint: string, data: unknown = {}): Promise<T> => {
-  return apiRequest<T>(endpoint, {
-    method: 'PUT',
-    body: JSON.stringify(data),
-  })
+export const post = async <T = unknown>(endpoint: string, data?: unknown): Promise<T> => {
+  return apiRequest<T>(endpoint, { method: 'POST', body: data as BodyInit })
 }
 
-/**
- * PATCH request
- */
-export const patch = async <T = unknown>(endpoint: string, data: unknown = {}): Promise<T> => {
-  return apiRequest<T>(endpoint, {
-    method: 'PATCH',
-    body: JSON.stringify(data),
-  })
+export const put = async <T = unknown>(endpoint: string, data?: unknown): Promise<T> => {
+  return apiRequest<T>(endpoint, { method: 'PUT', body: data as BodyInit })
 }
 
-/**
- * DELETE request
- */
 export const del = async <T = unknown>(endpoint: string): Promise<T> => {
-  return apiRequest<T>(endpoint, {
-    method: 'DELETE',
-  })
+  return apiRequest<T>(endpoint, { method: 'DELETE' })
 }
-

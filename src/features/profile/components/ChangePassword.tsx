@@ -26,7 +26,7 @@ function ChangePassword(): React.ReactElement {
   const [loading, setLoading] = useState<boolean>(false)
 
   // Get current user email to verify old password (for demo account)
-  const currentUser = getStorageItem<User>(STORAGE_KEYS.USER_INFO)
+  const currentUser = getStorageItem<User>(STORAGE_KEYS.USER)
   const currentUserEmail = currentUser?.email || ''
 
   const onFinish: FormProps<ChangePasswordData>['onFinish'] = async (_values) => {
@@ -36,7 +36,7 @@ function ChangePassword(): React.ReactElement {
       // API sẽ nhận: { oldPassword, newPassword, confirmNewPassword }
       // Simulate API call
       await new Promise((resolve) => setTimeout(resolve, 1000))
-      
+
       message.success('Password changed successfully!')
       form.resetFields()
     } catch (error) {

@@ -1,162 +1,103 @@
 // 1. React imports
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 // 2. Third-party libraries
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { Typography } from 'antd'
+// (Không có third-party imports)
 
-// 3. Internal imports - Components
+// 3. Internal imports - Pages
 import { AuthPage } from '@/features/auth'
 import { Dashboard } from '@/features/dashboard'
 import { Profile } from '@/features/profile'
-import { UserLayout } from '@/shared/components'
+import { Resources } from '@/features/resources'
+import { Support } from '@/features/support'
 
-// 4. Internal imports - Services/Utils
-import { STORAGE_KEYS, ROUTES } from '@/shared/constants'
-import { getStorageItem } from '@/shared/utils'
+// 4. Internal imports - Components
+import { ProtectedRoute, UserLayout } from '@/shared/components'
 
-// 5. Types (với import type)
-import type { AuthResponse } from '@/features/auth/types'
+// 5. Internal imports - Constants
+import { ROUTES, STORAGE_KEYS } from '@/shared/constants'
 
-// 6. Styles (cuối cùng)
+// 6. Internal imports - Utils
+import { removeStorageItem } from '@/shared/utils'
+
+// 7. Styles
 import '@/shared/styles/App.css'
-
-const { Title, Paragraph } = Typography
-
-/**
- * PrivateRoute Component
- * Bảo vệ route yêu cầu authentication
- * 
- * @param children - React children components
- */
-interface PrivateRouteProps {
-  children: React.ReactNode
-}
-
-function PrivateRoute({ children }: PrivateRouteProps): React.ReactElement {
-  const token = getStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-  
-  if (!token) {
-    return <Navigate to={ROUTES.LOGIN} replace />
-  }
-  
-  return <>{children}</>
-}
 
 /**
  * App Component
- * Root component của ứng dụng, xử lý routing và authentication state
+ * Root component với React Router setup
  */
-function App(): React.ReactElement {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    const token = getStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-    return !!token
-  })
-
+export default function App(): React.ReactElement {
+  // Listen for logout events from UserLayout
   useEffect(() => {
-    // Listen for storage changes (for logout from other tabs)
-    const handleStorageChange = (): void => {
-      const token = getStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-      setIsAuthenticated(!!token)
-    }
-
-    // Listen for custom logout event (from same tab)
     const handleLogout = (): void => {
-      setIsAuthenticated(false)
+      removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+      removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+      removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+      removeStorageItem(STORAGE_KEYS.USER)
     }
 
-    window.addEventListener('storage', handleStorageChange)
     window.addEventListener('logout', handleLogout)
-    
     return () => {
-      window.removeEventListener('storage', handleStorageChange)
       window.removeEventListener('logout', handleLogout)
     }
   }, [])
-
-  const handleLoginSuccess = (_response: AuthResponse): void => {
-    setIsAuthenticated(true)
-  }
 
   return (
     <BrowserRouter>
       <Routes>
         {/* Public routes */}
-        <Route
-          path={ROUTES.LOGIN}
-          element={
-            isAuthenticated ? (
-              <Navigate to={ROUTES.DASHBOARD} replace />
-            ) : (
-              <AuthPage onLoginSuccess={handleLoginSuccess} />
-            )
-          }
-        />
-        <Route
-          path={ROUTES.REGISTER}
-          element={
-            isAuthenticated ? (
-              <Navigate to={ROUTES.DASHBOARD} replace />
-            ) : (
-              <AuthPage onLoginSuccess={handleLoginSuccess} />
-            )
-          }
-        />
+        <Route path={ROUTES.LOGIN} element={<AuthPage />} />
+        <Route path={ROUTES.REGISTER} element={<AuthPage />} />
+        <Route path={ROUTES.FORGOT_PASSWORD} element={<AuthPage />} />
 
         {/* Protected routes */}
         <Route
-          path={ROUTES.DASHBOARD}
+          path={ROUTES.USER.DASHBOARD}
           element={
-            <PrivateRoute>
+            <ProtectedRoute>
               <UserLayout>
                 <Dashboard />
               </UserLayout>
-            </PrivateRoute>
+            </ProtectedRoute>
           }
         />
         <Route
-          path={ROUTES.PROFILE}
+          path={ROUTES.USER.PROFILE}
           element={
-            <PrivateRoute>
+            <ProtectedRoute>
               <UserLayout>
                 <Profile />
               </UserLayout>
-            </PrivateRoute>
+            </ProtectedRoute>
           }
         />
         <Route
-          path={ROUTES.RESOURCES}
+          path={ROUTES.USER.RESOURCES}
           element={
-            <PrivateRoute>
+            <ProtectedRoute>
               <UserLayout>
-                <div className="page-content">
-                  <Title level={2}>Resources</Title>
-                  <Paragraph>Coming soon...</Paragraph>
-                </div>
+                <Resources />
               </UserLayout>
-            </PrivateRoute>
+            </ProtectedRoute>
           }
         />
         <Route
-          path={ROUTES.SUPPORT}
+          path={ROUTES.USER.SUPPORT}
           element={
-            <PrivateRoute>
+            <ProtectedRoute>
               <UserLayout>
-                <div className="page-content">
-                  <Title level={2}>Support</Title>
-                  <Paragraph>Coming soon...</Paragraph>
-                </div>
+                <Support />
               </UserLayout>
-            </PrivateRoute>
+            </ProtectedRoute>
           }
         />
 
-        {/* Default redirect */}
-        <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.DASHBOARD} replace />} />
-        <Route path="*" element={<Navigate to={ROUTES.DASHBOARD} replace />} />
+        {/* Default redirects */}
+        <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
+        <Route path="*" element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
       </Routes>
     </BrowserRouter>
   )
 }
-
-export default App

@@ -9,7 +9,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 
 // 3. Internal imports - Services/Utils
 import { logout } from '@/features/auth/services'
-import { STORAGE_KEYS } from '@/shared/constants'
+import { ROUTES, STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem, removeStorageItem } from '@/shared/utils'
 
 // 4. Types
@@ -24,7 +24,7 @@ const { Text } = Typography
 /**
  * UserLayout Component
  * Layout chung cho các trang sau khi đăng nhập
- * 
+ *
  * @param children - Nội dung trang
  */
 interface UserLayoutProps {
@@ -35,7 +35,7 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
   const navigate = useNavigate()
   const location = useLocation()
   const [_user] = useState<User | null>(() => {
-    return getStorageItem<User>(STORAGE_KEYS.USER_INFO)
+    return getStorageItem<User>(STORAGE_KEYS.USER)
   })
 
   const handleLogout = async (): Promise<void> => {
@@ -47,18 +47,18 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
       // Luôn xóa tokens và user info dù API call thành công hay thất bại
       removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
       removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-      removeStorageItem(STORAGE_KEYS.USER_INFO)
-      
+      removeStorageItem(STORAGE_KEYS.USER)
+
       // Dispatch custom logout event để App component cập nhật state
       window.dispatchEvent(new Event('logout'))
-      
+
       // Navigate to login page
-      navigate('/login', { replace: true })
+      navigate(ROUTES.LOGIN, { replace: true })
     }
   }
 
   const handleProfileClick = (): void => {
-    navigate('/profile')
+    navigate(ROUTES.USER.PROFILE)
   }
 
   const userMenuItems: MenuProps['items'] = [
@@ -81,27 +81,21 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
 
   const navItems = [
     {
-      key: '/dashboard',
+      key: ROUTES.USER.DASHBOARD,
       label: 'Roadmaps',
     },
     {
-      key: '/resources',
+      key: ROUTES.USER.RESOURCES,
       label: 'Resources',
     },
     {
-      key: '/support',
+      key: ROUTES.USER.SUPPORT,
       label: 'Support',
     },
   ]
 
   const handleNavClick = ({ key }: { key: string }): void => {
-    if (key === '/dashboard') {
-      navigate('/dashboard')
-    } else if (key === '/resources') {
-      navigate('/resources')
-    } else if (key === '/support') {
-      navigate('/support')
-    }
+    navigate(key)
   }
 
   return (

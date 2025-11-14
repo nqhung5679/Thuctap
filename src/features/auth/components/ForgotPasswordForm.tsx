@@ -1,63 +1,37 @@
-// 1. React imports
 import { useState } from 'react'
-
-// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space } from 'antd'
-import type { FormProps } from 'antd'
 import { MailOutlined, ArrowLeftOutlined } from '@ant-design/icons'
-
-// 3. Internal imports - Services
 import { forgotPassword } from '../services/authService'
-
-// 4. Types (với import type)
-import type { ForgotPasswordFormProps } from '../types'
-
-// 5. Styles (cuối cùng)
-import './Login.css'
 
 const { Title, Text } = Typography
 
-interface ForgotPasswordFormValues {
+type Props = {
+  onSuccess?: (res: unknown) => void
+  onError?: (err: unknown) => void
+  onSwitchToLogin?: () => void
+}
+
+type ForgotFields = {
   email: string
 }
 
-/**
- * Forgot Password Form Component
- * Xử lý yêu cầu reset mật khẩu
- * 
- * @param onSuccess - Callback khi gửi email thành công
- * @param onError - Callback khi gửi email thất bại
- * @param onSwitchToLogin - Callback để chuyển về form đăng nhập
- */
-function ForgotPasswordForm({
-  onSuccess,
-  onError,
-  onSwitchToLogin,
-}: ForgotPasswordFormProps): React.ReactElement {
-  const [form] = Form.useForm<ForgotPasswordFormValues>()
-  const [loading, setLoading] = useState<boolean>(false)
-  const [emailSent, setEmailSent] = useState<boolean>(false)
+function ForgotPasswordForm({ onSuccess, onError, onSwitchToLogin }: Props) {
+  const [form] = Form.useForm<ForgotFields>()
+  const [loading, setLoading] = useState(false)
+  const [emailSent, setEmailSent] = useState(false)
 
-  const handleSubmit: FormProps<ForgotPasswordFormValues>['onFinish'] = async (values) => {
+  const handleSubmit = async (values: ForgotFields) => {
     setLoading(true)
     try {
-      await forgotPassword(values.email)
+      const res = await forgotPassword({ email: values.email })
       setEmailSent(true)
-      message.success('Password reset email has been sent! Please check your inbox.')
-
-      if (onSuccess) {
-        onSuccess()
-      }
-    } catch (error) {
-      const errorMessage =
-        (error as { data?: { message?: string }; message?: string })?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Failed to send email. Please try again!'
-      message.error(errorMessage)
-
-      if (onError) {
-        onError(error)
-      }
+      message.success('If that email exists, we sent a reset link.')
+      onSuccess?.(res)
+    } catch (err) {
+      console.error('Forgot password error:', err)
+      const e = err as any
+      message.error(e?.data?.message || e?.message || 'Request failed')
+      onError?.(err)
     } finally {
       setLoading(false)
     }

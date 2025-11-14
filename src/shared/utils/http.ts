@@ -1,10 +1,7 @@
 /**
- * HTTP utility functions
+ * HTTP utility helpers (TypeScript)
  */
 
-/**
- * Parse JSON response
- */
 export const parseJSON = async <T = unknown>(response: Response): Promise<T | null> => {
   const text = await response.text()
   if (!text) return null
@@ -16,29 +13,23 @@ export const parseJSON = async <T = unknown>(response: Response): Promise<T | nu
   }
 }
 
-/**
- * Check if response is successful
- */
-export const isSuccessResponse = (response: Response): boolean => {
-  return response.ok && response.status >= 200 && response.status < 300
-}
+export const isSuccessResponse = (response: Response): boolean => !!response && response.ok === true
 
-/**
- * Handle API error
- */
-export interface ApiError extends Error {
-  status?: number
-  data?: unknown
-}
-
-export const handleApiError = async (response: Response): Promise<ApiError> => {
-  const errorData = await parseJSON(response)
-  const error = new Error(
-    (errorData as { message?: string })?.message ||
-      `HTTP ${response.status}: ${response.statusText}`
-  ) as ApiError
+export const handleApiError = async (response: Response): Promise<Error & { status?: number; data?: unknown }> => {
+  const errorData = await parseJSON<unknown>(response)
+  const error = new Error((errorData as any)?.message || `HTTP ${response.status}: ${response.statusText}`) as Error & {
+    status?: number
+    data?: unknown
+  }
   error.status = response.status
-  error.data = errorData
+  error.data = errorData ?? undefined
   return error
 }
 
+export const joinURL = (base: string, path?: string): string => {
+  if (!path) return base
+  if (/^https?:\/\//i.test(path)) return path
+  const baseTrim = base.endsWith('/') ? base.slice(0, -1) : base
+  const pathTrim = path.startsWith('/') ? path : `/${path}`
+  return `${baseTrim}${pathTrim}`
+}

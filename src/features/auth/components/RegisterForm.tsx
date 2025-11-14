@@ -1,73 +1,51 @@
-// 1. React imports
 import { useState } from 'react'
-
-// 2. Third-party libraries
 import { Form, Input, Button, Card, Typography, message, Space, Checkbox } from 'antd'
-import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons'
-
-// 3. Internal imports - Services
-import { register } from '../services/authService'
-
-// 4. Types (với import type)
-import type { RegisterFormProps, RegisterData } from '../types'
-
-// 5. Styles (cuối cùng)
-import './Login.css'
+import { useNavigate } from 'react-router-dom'
+import { register, AuthResponse } from '../services/authService'
+import { ROUTES } from '@/shared/constants'
 
 const { Title, Text } = Typography
 
-interface RegisterFormValues extends RegisterData {
-  confirmPassword: string
-  agreement: boolean
+type Props = {
+  onSuccess?: (res: AuthResponse) => void
+  onError?: (err: unknown) => void
+  onSwitchToLogin?: () => void
 }
 
-/**
- * Register Form Component
- * Xử lý đăng ký user mới
- * 
- * @param onSuccess - Callback khi đăng ký thành công
- * @param onError - Callback khi đăng ký thất bại
- * @param onSwitchToLogin - Callback để chuyển sang form đăng nhập
- */
-function RegisterForm({
-  onSuccess,
-  onError,
-  onSwitchToLogin,
-}: RegisterFormProps): React.ReactElement {
-  const [form] = Form.useForm<RegisterFormValues>()
-  const [loading, setLoading] = useState<boolean>(false)
+type RegisterFields = {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+  confirmPassword: string
+  terms?: boolean
+}
 
-  const handleSubmit: FormProps<RegisterFormValues>['onFinish'] = async (values) => {
+function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
+  const [form] = Form.useForm<RegisterFields>()
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+
+  const handleSubmit = async (values: RegisterFields) => {
     setLoading(true)
     try {
-      // Remove confirmPassword and agreement from values before sending to API
-      const { confirmPassword, agreement, ...registerData } = values
-
-      // Trim string fields before submission
-      const trimmedData: RegisterData = {
-        ...registerData,
-        email: registerData.email?.trim() ?? '',
-        firstName: registerData.firstName?.trim() ?? '',
-        lastName: registerData.lastName?.trim() ?? '',
-      }
-
-      const response = await register(trimmedData)
-      message.success('Registration successful!')
-
-      if (onSuccess) {
-        onSuccess(response)
-      }
-    } catch (error) {
-      const errorMessage =
-        (error as { data?: { message?: string }; message?: string })?.data?.message ||
-        (error as { message?: string })?.message ||
-        'Registration failed. Please try again!'
-      message.error(errorMessage)
-
-      if (onError) {
-        onError(error)
-      }
+      const res = await register({
+        email: values.email,
+        password: values.password,
+        firstName: values.firstName,
+        lastName: values.lastName,
+      })
+      message.success('Account created successfully')
+      onSuccess?.(res)
+      
+      // Redirect to dashboard after successful registration
+      navigate(ROUTES.USER.DASHBOARD, { replace: true })
+    } catch (err) {
+      console.error('Register error:', err)
+      const e = err as any
+      message.error(e?.data?.message || e?.message || 'Sign up failed')
+      onError?.(err)
     } finally {
       setLoading(false)
     }
