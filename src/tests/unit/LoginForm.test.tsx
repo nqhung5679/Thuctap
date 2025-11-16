@@ -1,28 +1,28 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { message } from 'antd'
 import LoginForm from '@/features/auth/components/LoginForm'
 import * as authService from '@/features/auth/services/authService'
 import type { AuthResponse } from '@/features/auth/types'
 
-// --- 1. FIX QUAN TRỌNG: MOCK MATCHMEDIA CHO ANTD ---
+// Thiết lập mock cho matchMedia của Antd
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query) => ({
     matches: false,
     media: query,
     onchange: null,
-    addListener: vi.fn(), 
-    removeListener: vi.fn(), 
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
   })),
 })
 
-// --- MOCKS SETUP ---
+// Thiết lập mocks
 vi.mock('antd', async () => {
   const actual = await vi.importActual('antd')
   return {
@@ -56,14 +56,24 @@ describe('LoginForm', () => {
     },
   }
 
-  // --- HELPER FUNCTIONS ---
-  // Wrapper để render component với Router context
+  // Hàm helper
+  // Render component với Router context
   const renderWithRouter = (component: React.ReactElement) => {
     return render(<MemoryRouter>{component}</MemoryRouter>)
   }
 
+  // Lấy nút submit chính xác
+  const getSubmitButton = (): HTMLElement => {
+    const buttons = screen.getAllByRole('button', { name: /sign in/i })
+    const submitButton = buttons.find((btn) => btn.getAttribute('type') === 'submit') || buttons[0]
+    if (!submitButton) {
+      throw new Error('Submit button not found')
+    }
+    return submitButton
+  }
+
   const fillValidForm = async (
-    user: any,
+    user: UserEvent,
     email = 'test@example.com',
     password = 'ValidPass123!'
   ) => {
@@ -71,10 +81,8 @@ describe('LoginForm', () => {
     await user.type(screen.getByLabelText(/^password$/i), password)
   }
 
-  const clickSubmit = async (user: any) => {
-    // Tìm nút chính xác là nút Submit (tránh nhầm với nút Google)
-    const buttons = screen.getAllByRole('button', { name: /sign in/i })
-    const submitButton = buttons.find((btn) => btn.getAttribute('type') === 'submit') || buttons[0]
+  const clickSubmit = async (user: UserEvent) => {
+    const submitButton = getSubmitButton()
     await user.click(submitButton)
   }
 
@@ -93,7 +101,7 @@ describe('LoginForm', () => {
       expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
       expect(screen.getByRole('checkbox')).toBeInTheDocument()
-      
+
       const buttons = screen.getAllByRole('button', { name: /sign in/i })
       // Kiểm tra có ít nhất 1 nút sign in (nút submit)
       expect(buttons.length).toBeGreaterThan(0)
@@ -115,11 +123,6 @@ describe('LoginForm', () => {
       renderWithRouter(<LoginForm onForgotPassword={mockOnForgotPassword} />)
       expect(screen.getByText(/forgot password/i)).toBeInTheDocument()
     })
-
-    it('should render Google login button', () => {
-      renderWithRouter(<LoginForm />)
-      expect(screen.getByRole('button', { name: /sign in with google/i })).toBeInTheDocument()
-    })
   })
 
   describe('Form Validation', () => {
@@ -137,12 +140,9 @@ describe('LoginForm', () => {
       renderWithRouter(<LoginForm />)
       await user.type(screen.getByLabelText(/email/i), 'invalid-email')
       await user.tab()
-      await waitFor(
-        () => {
-          expect(screen.getByText(/invalid email format/i)).toBeInTheDocument()
-        },
-        { timeout: 3000 }
-      )
+      await waitFor(() => {
+        expect(screen.getByText(/invalid email format/i)).toBeInTheDocument()
+      })
     })
 
     it('should show error when email is too long', async () => {
@@ -153,13 +153,10 @@ describe('LoginForm', () => {
       await user.clear(emailInput)
       await user.type(emailInput, longEmail)
       await user.click(screen.getByLabelText(/^password$/i)) // Click to another field to trigger validation
-      await waitFor(
-        () => {
-          expect(screen.getByText(/email must not exceed 255 characters/i)).toBeInTheDocument()
-        },
-        { timeout: 5000 }
-      )
-    }, 10000)
+      await waitFor(() => {
+        expect(screen.getByText(/email must not exceed 255 characters/i)).toBeInTheDocument()
+      })
+    })
 
     it('should show error when password is empty', async () => {
       const user = userEvent.setup()
@@ -176,13 +173,10 @@ describe('LoginForm', () => {
       const passwordInput = screen.getByLabelText(/^password$/i)
       await user.type(passwordInput, 'Short')
       await user.click(screen.getByLabelText(/email/i)) // Click to another field to trigger validation
-      await waitFor(
-        () => {
-          expect(screen.getByText(/password must be at least 6 characters/i)).toBeInTheDocument()
-        },
-        { timeout: 5000 }
-      )
-    }, 10000)
+      await waitFor(() => {
+        expect(screen.getByText(/password must be at least 6 characters/i)).toBeInTheDocument()
+      })
+    })
 
     it('should show error when password is too long', async () => {
       const user = userEvent.setup()
@@ -190,12 +184,9 @@ describe('LoginForm', () => {
       const longPassword = 'a'.repeat(101)
       await user.type(screen.getByLabelText(/^password$/i), longPassword)
       await user.tab()
-      await waitFor(
-        () => {
-          expect(screen.getByText(/password must not exceed 100 characters/i)).toBeInTheDocument()
-        },
-        { timeout: 3000 }
-      )
+      await waitFor(() => {
+        expect(screen.getByText(/password must not exceed 100 characters/i)).toBeInTheDocument()
+      })
     })
   })
 
@@ -250,17 +241,14 @@ describe('LoginForm', () => {
       await user.type(screen.getByLabelText(/^password$/i), 'ValidPass123!')
       await clickSubmit(user)
 
-      await waitFor(
-        () => {
-          expect(authService.login).toHaveBeenCalledWith({
-            email: 'test@example.com',
-            password: 'ValidPass123!',
-            remember: undefined,
-          })
-        },
-        { timeout: 5000 }
-      )
-    }, 15000)
+      await waitFor(() => {
+        expect(authService.login).toHaveBeenCalledWith({
+          email: 'test@example.com',
+          password: 'ValidPass123!',
+          remember: undefined,
+        })
+      })
+    })
 
     it('should handle login error', async () => {
       const user = userEvent.setup()
@@ -307,59 +295,47 @@ describe('LoginForm', () => {
       })
     })
 
-    it(
-      'should show loading state during submission',
-      async () => {
-        const user = userEvent.setup()
-        let resolveLogin!: (value: AuthResponse) => void
-        let loginPromise!: Promise<AuthResponse>
+    it('should show loading state during submission', async () => {
+      const user = userEvent.setup()
+      let resolveLogin!: (value: AuthResponse) => void
+      let loginPromise!: Promise<AuthResponse>
 
-        vi.mocked(authService.login).mockImplementation(() => {
-          loginPromise = new Promise((resolve) => {
-            resolveLogin = resolve
-          })
-          return loginPromise
+      vi.mocked(authService.login).mockImplementation(() => {
+        loginPromise = new Promise((resolve) => {
+          resolveLogin = resolve
         })
+        return loginPromise
+      })
 
-        renderWithRouter(<LoginForm onSuccess={mockOnSuccess} />)
-        await fillValidForm(user)
+      renderWithRouter(<LoginForm onSuccess={mockOnSuccess} />)
+      await fillValidForm(user)
 
-        // Tìm chính xác nút submit để kiểm tra class loading
-        const buttons = screen.getAllByRole('button', { name: /sign in/i })
-        const submitButton = buttons.find((btn) => btn.getAttribute('type') === 'submit') || buttons[0]
-        expect(submitButton).toBeDefined()
-        await user.click(submitButton!)
+      const submitButton = getSubmitButton()
+      await user.click(submitButton)
 
-        // 1. Kiểm tra icon loading xuất hiện
-        expect(await screen.findByLabelText('loading')).toBeInTheDocument()
-        
-        // 2. Kiểm tra class loading trên nút bấm
-        expect(submitButton).toHaveClass('ant-btn-loading')
+      // 1. Kiểm tra icon loading xuất hiện
+      expect(await screen.findByLabelText('loading')).toBeInTheDocument()
 
-        await act(async () => {
-          resolveLogin(mockAuthResponse)
-          await loginPromise
-        })
+      // 2. Kiểm tra class loading trên nút bấm
+      expect(submitButton).toHaveClass('ant-btn-loading')
 
-        await waitFor(() => {
-          expect(mockOnSuccess).toHaveBeenCalledWith(mockAuthResponse)
-        })
+      await act(async () => {
+        resolveLogin(mockAuthResponse)
+        await loginPromise
+      })
 
-        await waitFor(
-          () => {
-            // Query lại để đảm bảo nút không còn class loading
-            const btns = screen.getAllByRole('button', { name: /sign in/i })
-            const btn = btns.find((b) => b.getAttribute('type') === 'submit') || btns[0]
-            
-            expect(btn).not.toHaveClass('ant-btn-loading')
-            // Antd button loading không thêm thuộc tính disabled vào DOM, 
-            // chỉ chặn pointer-events, nên expect(btn).not.toBeDisabled() là dư thừa nhưng đúng
-          },
-          { timeout: 5000, interval: 50 }
-        )
-      },
-      20000
-    )
+      await waitFor(() => {
+        expect(mockOnSuccess).toHaveBeenCalledWith(mockAuthResponse)
+      })
+
+      await waitFor(
+        () => {
+          const btn = getSubmitButton()
+          expect(btn).not.toHaveClass('ant-btn-loading')
+        },
+        { timeout: 5000, interval: 50 }
+      )
+    })
   })
 
   describe('Callbacks', () => {
@@ -401,7 +377,7 @@ describe('LoginForm', () => {
 
     it('should handle Google login button click', async () => {
       const user = userEvent.setup()
-      // Mock window.google (đảm bảo undefined để trigger fallback logic hoặc chỉ test click)
+      // Mock window.google để trigger fallback logic
       Object.defineProperty(window, 'google', {
         value: undefined,
         writable: true,
@@ -411,8 +387,8 @@ describe('LoginForm', () => {
       renderWithRouter(<LoginForm />)
       const googleButton = screen.getByRole('button', { name: /sign in with google/i })
       await user.click(googleButton)
-      
-      // Vì đây là unit test trong JSDOM, chúng ta chỉ cần đảm bảo không crash khi click
+
+      // Đảm bảo không crash khi click
       expect(googleButton).toBeInTheDocument()
     })
   })
