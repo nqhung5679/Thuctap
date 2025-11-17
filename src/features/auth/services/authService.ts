@@ -4,6 +4,7 @@
 import { get, post } from '@/services/api'
 import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
 import { setStorageItem, removeStorageItem, getStorageItem } from '@/shared/utils'
+import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
 
 export type RoleName = string
 
@@ -50,9 +51,10 @@ export const login = async (credentials: {
   password: string
   remember?: boolean
 }): Promise<AuthResponse> => {
-  const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
-  persistAuth(response)
-  return response
+  const response = await post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.LOGIN, credentials)
+  const data = unwrapApiResponse(response)
+  persistAuth(data)
+  return data
 }
 
 export const register = async (payload: {
@@ -61,9 +63,10 @@ export const register = async (payload: {
   firstName?: string
   lastName?: string
 }): Promise<AuthResponse> => {
-  const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.REGISTER, payload)
-  if (response?.accessToken) persistAuth(response)
-  return response
+  const response = await post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.REGISTER, payload)
+  const data = unwrapApiResponse(response)
+  if (data?.accessToken) persistAuth(data)
+  return data
 }
 
 export const loginWithGoogle = (): void => {
@@ -79,6 +82,19 @@ export const forgotPassword = async (payload: { email: string }): Promise<unknow
 }
 
 export const logout = async (): Promise<void> => {
+  const refreshToken = getStorageItem<string>(STORAGE_KEYS.REFRESH_TOKEN)
+  
+  // Call API to invalidate refresh token on server
+  try {
+    if (refreshToken) {
+      await post(API_ENDPOINTS.AUTH.LOGOUT, { refreshToken })
+    }
+  } catch (error) {
+    // Even if API call fails, still clear local storage
+    console.error('Logout API error:', error)
+  }
+  
+  // Always clear local storage regardless of API result
   removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
   removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
   removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
@@ -99,22 +115,21 @@ export interface UserProfileResponse {
 }
 
 export const getProfile = async (): Promise<UserProfileResponse> => {
-  const response = await get<UserProfileResponse>(API_ENDPOINTS.AUTH.PROFILE)
+  const response = await get<ApiResponse<UserProfileResponse>>(API_ENDPOINTS.AUTH.PROFILE)
+  const data = unwrapApiResponse(response)
   // Update local storage with fresh user data
-  if (response) {
-    const user: AuthUser = {
-      id: response.id,
-      email: response.email,
-      firstName: response.firstName,
-      lastName: response.lastName,
-      avatarUrl: response.avatarUrl,
-      bio: response.bio,
-      active: response.active,
-      roleNames: response.roleNames,
-    }
-    setStorageItem<AuthUser>(STORAGE_KEYS.USER, user)
+  const user: AuthUser = {
+    id: data.id,
+    email: data.email,
+    firstName: data.firstName,
+    lastName: data.lastName,
+    avatarUrl: data.avatarUrl,
+    bio: data.bio,
+    active: data.active,
+    roleNames: data.roleNames,
   }
-  return response
+  setStorageItem<AuthUser>(STORAGE_KEYS.USER, user)
+  return data
 }
 
 export interface ChangePasswordRequest {
@@ -123,6 +138,6 @@ export interface ChangePasswordRequest {
 }
 
 export const changePassword = async (payload: ChangePasswordRequest): Promise<void> => {
-  await post(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload)
-  // API returns 204 No Content on success
+  const response = await post<ApiResponse<null>>(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload)
+  unwrapApiResponse(response)
 }

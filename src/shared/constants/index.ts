@@ -9,12 +9,12 @@ export const API_ENDPOINTS = {
     LOGIN: '/api/users/login',
     REGISTER: '/api/users/register',
     LOGOUT: '/api/users/logout',
-    REFRESH: '/api/users/refresh',
+    REFRESH: '/api/users/refresh-login',
     FORGOT_PASSWORD: '/api/users/forgot-password',
     RESET_PASSWORD: '/api/users/reset-password',
     GOOGLE_LOGIN: '/oauth2/authorize/google',
-    PROFILE: '/api/v1/users/profile',
-    CHANGE_PASSWORD: '/api/v1/users/change-password',
+    PROFILE: '/api/users/profile',
+    CHANGE_PASSWORD: '/api/users/change-password',
   },
 } as const
 
