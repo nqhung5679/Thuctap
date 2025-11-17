@@ -10,8 +10,10 @@ export interface User {
   lastName: string
   bio?: string
   avatar?: string
+  avatarUrl?: string
   createdAt?: string
   updatedAt?: string
+  roleNames?: string[]
 }
 
 export interface LoginCredentials {
