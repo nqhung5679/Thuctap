@@ -22,6 +22,7 @@ import './ChangePassword.css'
 function ChangePassword(): React.ReactElement {
   const [form] = Form.useForm<ChangePasswordData>()
   const [loading, setLoading] = useState<boolean>(false)
+  const [success, setSuccess] = useState<boolean>(false)
 
   const onFinish: FormProps<ChangePasswordData>['onFinish'] = async (values) => {
     setLoading(true)
@@ -33,16 +34,42 @@ function ChangePassword(): React.ReactElement {
         newPassword: values.newPassword,
       })
 
-      message.success('Password changed successfully!')
+      // Show success message with longer duration
+      message.success({
+        content: 'Password changed successfully! You can now use your new password to log in.',
+        duration: 5,
+      })
+      
+      // Reset form fields (this also clears validation states)
       form.resetFields()
+      setSuccess(true)
+      
+      // Reset success state after a short delay to allow visual feedback
+      setTimeout(() => {
+        setSuccess(false)
+      }, 2000)
     } catch (error) {
       console.error('Change password error:', error)
-      // Handle specific error messages from backend
-      const errorMessage =
-        (error as any)?.data?.message ||
-        (error as any)?.message ||
-        'Failed to change password. Please check your old password and try again!'
-      message.error(errorMessage)
+      
+      // Handle error from ApiResponse wrapper
+      const errorData = (error as any)?.data
+      let errorMessage = 'Failed to change password. Please check your old password and try again!'
+      
+      if (errorData) {
+        // Handle ApiResponse error format
+        if (errorData.error?.message) {
+          errorMessage = errorData.error.message
+        } else if (errorData.message) {
+          errorMessage = errorData.message
+        }
+      } else if ((error as any)?.message) {
+        errorMessage = (error as any).message
+      }
+      
+      message.error({
+        content: errorMessage,
+        duration: 5,
+      })
     } finally {
       setLoading(false)
     }
