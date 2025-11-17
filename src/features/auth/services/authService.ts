@@ -45,7 +45,10 @@ const persistAuth = (payload: AuthResponse): void => {
   if (payload?.user) setStorageItem<AuthUser>(STORAGE_KEYS.USER, payload.user)
 }
 
-export const login = async (credentials: { email: string; password: string }): Promise<AuthResponse> => {
+export const login = async (credentials: {
+  email: string
+  password: string
+}): Promise<AuthResponse> => {
   const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
   persistAuth(response)
   return response
