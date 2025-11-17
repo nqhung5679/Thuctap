@@ -5,7 +5,8 @@ import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { login, loginWithGoogle, AuthResponse } from '../services/authService'
 import { ROUTES } from '@/shared/constants'
-
+import { EMAIL_PATTERN, VALIDATION_LIMITS } from '../constants'
+import { getErrorMessage } from '../utils'
 import './Login.css'
 
 const { Title, Text } = Typography
@@ -33,7 +34,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
   const handleSubmit : FormProps<LoginFields>['onFinish'] = async (values) => {
     setLoading(true)
     try {
-      const res = await login({ email: values.email, password: values.password })
+      const res = await login({ email: values.email, password: values.password, remember: values.remember })
       message.success('Signed in successfully')
       onSuccess?.(res)
       
@@ -41,9 +42,8 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
       const from = (location.state as { from?: { pathname: string } })?.from?.pathname
       navigate(from || ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
-      console.error('Login error:', err)
-      const e = err as any
-      message.error(e?.data?.message || e?.message || 'Sign in failed')
+      const errorMessage = getErrorMessage(err, 'Sign in failed')
+      message.error(errorMessage)
       onError?.(err)
     } finally {
       setLoading(false)
@@ -77,13 +77,14 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
           <Form.Item<LoginFields>
             name="email"
             label="Email"
+            normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your email!' },
               {
-                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                pattern: EMAIL_PATTERN,
                 message: 'Invalid email format!',
               },
-              { max: 255, message: 'Email must not exceed 255 characters!' },
+              { max: VALIDATION_LIMITS.EMAIL_MAX_LENGTH, message: 'Email must not exceed 255 characters!' },
             ]}
           >
             <Input prefix={<UserOutlined />} placeholder="Enter your email" />
@@ -94,8 +95,8 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
             label="Password"
             rules={[
               { required: true, message: 'Please enter your password!' },
-              { min: 6, message: 'Password must be at least 6 characters!' },
-              { max: 100, message: 'Password must not exceed 100 characters!' },
+              { min: VALIDATION_LIMITS.PASSWORD_MIN_LENGTH, message: 'Password must be at least 6 characters!' },
+              { max: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH, message: 'Password must not exceed 100 characters!' },
             ]}
           >
             <Input.Password prefix={<LockOutlined />} placeholder="Enter your password" />

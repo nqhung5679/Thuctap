@@ -13,12 +13,14 @@ stages:
 
 # Định nghĩa biến môi trường
 variables:
-  NODE_VERSION: "20"
+  NODE_VERSION: '20'
 
 # Build stage
 build:
   stage: build
   image: node:${NODE_VERSION}-alpine
+  tags:
+    - roadmap-local-f1
   before_script:
     - npm ci # Cài đặt dependencies
   script:
@@ -32,16 +34,16 @@ build:
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
-# Test stage (mặc định pass)
+# Test stage (chạy unit tests)
 test:
   stage: test
   image: node:${NODE_VERSION}-alpine
+  tags:
+    - roadmap-local-f1
   before_script:
     - npm ci # Cài đặt dependencies
   script:
-    - echo "Running tests.."
-    - echo "Test passed successfully"
-    - exit 0
+    - npm run test:run # Chạy unit tests với Vitest
   # Chạy trên main/develop/feature/* hoặc Merge Request
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH =~ /^feature\//'
@@ -51,6 +53,8 @@ test:
 lint:
   stage: test
   image: node:${NODE_VERSION}-alpine
+  tags:
+    - roadmap-local-f1
   before_script:
     - npm ci # Cài đặt dependencies
   script:
@@ -64,6 +68,8 @@ lint:
 deploy:
   stage: deploy
   image: node:${NODE_VERSION}-alpine
+  tags:
+    - roadmap-local-f2
   script:
     - echo "Deploying application..."
     - echo "Deploy completed successfully"
