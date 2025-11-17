@@ -1,7 +1,7 @@
 /**
  * Authentication service (TypeScript)
  */
-import { post } from '@/services/api'
+import { get, post } from '@/services/api'
 import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
 import { setStorageItem, removeStorageItem, getStorageItem } from '@/shared/utils'
 
@@ -82,3 +82,43 @@ export const logout = async (): Promise<void> => {
 }
 
 export const getCurrentUser = (): AuthUser | null => getStorageItem<AuthUser>(STORAGE_KEYS.USER)
+
+export interface UserProfileResponse {
+  id: number
+  email: string
+  firstName: string
+  lastName: string
+  avatarUrl?: string
+  bio?: string
+  active?: boolean
+  roleNames?: string[]
+}
+
+export const getProfile = async (): Promise<UserProfileResponse> => {
+  const response = await get<UserProfileResponse>(API_ENDPOINTS.AUTH.PROFILE)
+  // Update local storage with fresh user data
+  if (response) {
+    const user: AuthUser = {
+      id: response.id,
+      email: response.email,
+      firstName: response.firstName,
+      lastName: response.lastName,
+      avatarUrl: response.avatarUrl,
+      bio: response.bio,
+      active: response.active,
+      roleNames: response.roleNames,
+    }
+    setStorageItem<AuthUser>(STORAGE_KEYS.USER, user)
+  }
+  return response
+}
+
+export interface ChangePasswordRequest {
+  oldPassword: string
+  newPassword: string
+}
+
+export const changePassword = async (payload: ChangePasswordRequest): Promise<void> => {
+  await post(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload)
+  // API returns 204 No Content on success
+}
