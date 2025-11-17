@@ -1,4 +1,4 @@
-# Dockerfile.deps - chỉ build layer dependencies
+# Dockerfile.build - chỉ build layer dependencies
 FROM node:20-alpine
 
 WORKDIR /app
@@ -15,5 +15,3 @@ COPY package*.json ./
 
 # Cài dependencies trong container
 RUN npm install
-
-# Giữ node_modules trong image

@@ -1,4 +1,5 @@
-FROM roadmap-deps:latest
+# Dockerfile — dev runtime container
+FROM roadmap-frontend-builder:latest
 
 WORKDIR /app
 ENV NODE_ENV=development

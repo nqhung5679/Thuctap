@@ -83,7 +83,7 @@ export const forgotPassword = async (payload: { email: string }): Promise<unknow
 
 export const logout = async (): Promise<void> => {
   const refreshToken = getStorageItem<string>(STORAGE_KEYS.REFRESH_TOKEN)
-  
+
   // Call API to invalidate refresh token on server
   try {
     if (refreshToken) {
@@ -93,7 +93,7 @@ export const logout = async (): Promise<void> => {
     // Even if API call fails, still clear local storage
     console.error('Logout API error:', error)
   }
-  
+
   // Always clear local storage regardless of API result
   removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
   removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)

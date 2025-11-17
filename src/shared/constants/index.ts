@@ -43,7 +43,7 @@ export const STORAGE_KEYS = {
   REFRESH_TOKEN: 'refresh_token',
   TOKEN_TYPE: 'token_type',
   EXPIRES_AT: 'expires_at',
-  USER: 'auth_user'
+  USER: 'auth_user',
 } as const
 
 // HTTP status codes
@@ -63,4 +63,3 @@ export const PAGINATION = {
   DEFAULT_PAGE_SIZE: 10,
   PAGE_SIZE_OPTIONS: ['10', '20', '50', '100'],
 } as const
-
