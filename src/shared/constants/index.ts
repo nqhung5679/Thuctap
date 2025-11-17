@@ -8,12 +8,12 @@ import { profile } from "console"
 export const API_ENDPOINTS = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
   AUTH: {
-    LOGIN: '/api/v1/users/login',
-    REGISTER: '/api/v1/users/register',
-    LOGOUT: '/api/v1/users/logout',
-    REFRESH: '/api/v1/users/refresh',
-    FORGOT_PASSWORD: '/api/v1/users/forgot-password',
-    RESET_PASSWORD: '/api/v1/users/reset-password',
+    LOGIN: '/api/users/login',
+    REGISTER: '/api/users/register',
+    LOGOUT: '/api/users/logout',
+    REFRESH: '/api/users/refresh',
+    FORGOT_PASSWORD: '/api/users/forgot-password',
+    RESET_PASSWORD: '/api/users/reset-password',
     GOOGLE_LOGIN: '/oauth2/authorize/google',
   },
 } as const
