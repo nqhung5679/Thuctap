@@ -33,3 +33,20 @@ export const joinURL = (base: string, path?: string): string => {
   const pathTrim = path.startsWith('/') ? path : `/${path}`
   return `${baseTrim}${pathTrim}`
 }
+
+export interface ApiResponse<T> {
+  success: boolean
+  data?: T
+  error?: {
+    code?: number
+    message?: string
+  }
+}
+
+export const unwrapApiResponse = <T>(response: ApiResponse<T>): T => {
+  if (!response.success) {
+    throw new Error(response.error?.message || 'API request failed')
+  }
+  // data can be null for success responses (e.g., 204 No Content equivalent)
+  return response.data as T
+}

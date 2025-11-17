@@ -2,8 +2,6 @@
  * Application constants
  */
 
-import { profile } from 'console'
-
 // API endpoints
 export const API_ENDPOINTS = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
@@ -11,10 +9,12 @@ export const API_ENDPOINTS = {
     LOGIN: '/api/users/login',
     REGISTER: '/api/users/register',
     LOGOUT: '/api/users/logout',
-    REFRESH: '/api/users/refresh',
+    REFRESH: '/api/users/refresh-login',
     FORGOT_PASSWORD: '/api/users/forgot-password',
     RESET_PASSWORD: '/api/users/reset-password',
     GOOGLE_LOGIN: '/oauth2/authorize/google',
+    PROFILE: '/api/users/profile',
+    CHANGE_PASSWORD: '/api/users/change-password',
   },
 } as const
 

@@ -7,12 +7,10 @@ import { LockOutlined } from '@ant-design/icons'
 import type { FormProps } from 'antd'
 
 // 3. Internal imports - Services/Utils
-import { STORAGE_KEYS } from '@/shared/constants'
-import { getStorageItem } from '@/shared/utils'
+import { changePassword } from '@/features/auth/services'
 
 // 4. Types
 import type { ChangePasswordData } from '../types'
-import type { User } from '@/features/auth/types'
 
 // 5. Styles
 import './ChangePassword.css'
@@ -24,49 +22,64 @@ import './ChangePassword.css'
 function ChangePassword(): React.ReactElement {
   const [form] = Form.useForm<ChangePasswordData>()
   const [loading, setLoading] = useState<boolean>(false)
+  const [success, setSuccess] = useState<boolean>(false)
 
-  // Get current user email to verify old password (for demo account)
-  const currentUser = getStorageItem<User>(STORAGE_KEYS.USER)
-  const currentUserEmail = currentUser?.email || ''
-
-  const onFinish: FormProps<ChangePasswordData>['onFinish'] = async (_values) => {
+  const onFinish: FormProps<ChangePasswordData>['onFinish'] = async (values) => {
     setLoading(true)
     try {
-      // TODO: Gọi API đổi mật khẩu
-      // API sẽ nhận: { oldPassword, newPassword, confirmNewPassword }
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      // Call API to change password
+      // Backend only needs oldPassword and newPassword (confirmNewPassword is for frontend validation only)
+      await changePassword({
+        oldPassword: values.oldPassword,
+        newPassword: values.newPassword,
+      })
 
-      message.success('Password changed successfully!')
+      // Show success message with longer duration
+      message.success({
+        content: 'Password changed successfully! You can now use your new password to log in.',
+        duration: 5,
+      })
+      
+      // Reset form fields (this also clears validation states)
       form.resetFields()
+      setSuccess(true)
+      
+      // Reset success state after a short delay to allow visual feedback
+      setTimeout(() => {
+        setSuccess(false)
+      }, 2000)
     } catch (error) {
       console.error('Change password error:', error)
-      message.error('Failed to change password. Please try again!')
+      
+      // Handle error from ApiResponse wrapper
+      const errorData = (error as any)?.data
+      let errorMessage = 'Failed to change password. Please check your old password and try again!'
+      
+      if (errorData) {
+        // Handle ApiResponse error format
+        if (errorData.error?.message) {
+          errorMessage = errorData.error.message
+        } else if (errorData.message) {
+          errorMessage = errorData.message
+        }
+      } else if ((error as any)?.message) {
+        errorMessage = (error as any).message
+      }
+      
+      message.error({
+        content: errorMessage,
+        duration: 5,
+      })
     } finally {
       setLoading(false)
     }
   }
 
-  // Validate old password - for demo account, check against demo password
+  // Validate old password - basic validation, backend will verify actual password
   const validateOldPassword = async (_rule: unknown, value: string): Promise<void> => {
     if (!value) {
       return Promise.reject(new Error('Please enter old password!'))
     }
-
-    // For demo account, verify against demo password
-    if (currentUserEmail === 'demo@roadmap.com') {
-      const DEMO_PASSWORD = 'Demo123!@#'
-      if (value !== DEMO_PASSWORD) {
-        return Promise.reject(new Error('Old password is incorrect!'))
-      }
-    }
-
-    // TODO: For real accounts, call API to verify old password
-    // const isValid = await verifyOldPassword(value)
-    // if (!isValid) {
-    //   return Promise.reject(new Error('Old password is incorrect!'))
-    // }
-
     return Promise.resolve()
   }
 

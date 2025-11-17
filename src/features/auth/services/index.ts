@@ -3,6 +3,11 @@ export {
   logout,
   register,
   loginWithGoogle,
-  forgotPassword
+  forgotPassword,
+  getProfile,
+  getCurrentUser,
+  changePassword
 } from './authService'
+
+export type { UserProfileResponse, AuthUser, AuthResponse, ChangePasswordRequest } from './authService'
 
