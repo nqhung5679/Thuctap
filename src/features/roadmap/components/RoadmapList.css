@@ -1,0 +1,130 @@
+.roadmap-list-container {
+  padding: 32px;
+  max-width: 1600px;
+  margin: 0 auto;
+  background: #f5f7fa;
+  min-height: calc(100vh - 64px);
+}
+
+/* Filter Section */
+.roadmap-list-filters {
+  margin-bottom: 32px;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  border: 1px solid #e8e8e8;
+}
+
+.filter-select,
+.filter-search {
+  width: 100%;
+}
+
+.filter-select .ant-select-selector {
+  border-radius: 8px;
+}
+
+.filter-search .ant-input {
+  border-radius: 8px 0 0 8px;
+}
+
+.filter-search .ant-input-search-button {
+  border-radius: 0 8px 8px 0;
+  border-left: none;
+}
+
+.filter-button {
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+/* Roadmap Grid */
+.roadmap-list-content {
+  min-height: 400px;
+}
+
+/* Roadmap Card */
+.roadmap-card {
+  height: 100%;
+  min-height: 320px;
+  border-radius: 12px;
+  border: 1px solid #e8e8e8;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.roadmap-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+  border-color: #1890ff;
+}
+
+.roadmap-card-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+
+.roadmap-card-footer {
+  padding: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.roadmap-card-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #262626;
+  text-align: center;
+  line-height: 1.4;
+}
+
+/* Card Visual Section */
+.roadmap-card-visual {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.no-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.no-image-text {
+  font-size: 14px;
+  color: #8c8c8c;
+  font-weight: 400;
+  text-transform: lowercase;
+  letter-spacing: 0.5px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .roadmap-list-container {
+    padding: 16px;
+  }
+
+
+  .roadmap-list-filters {
+    padding: 16px;
+  }
+}
+
+

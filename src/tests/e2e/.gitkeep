@@ -1,0 +1,10 @@
+# End-to-End Tests
+
+This directory contains end-to-end tests that test the application as a whole.
+
+## Structure
+
+- User flows: Test complete user journeys
+- Integration: Test integration between different features
+- Cross-browser: Test compatibility across browsers
+

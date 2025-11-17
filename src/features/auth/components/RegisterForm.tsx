@@ -4,6 +4,9 @@ import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { register, AuthResponse } from '../services/authService'
 import { ROUTES } from '@/shared/constants'
+import { EMAIL_PATTERN, PASSWORD_PATTERN, NAME_PATTERN, VALIDATION_LIMITS } from '../constants'
+import { getErrorMessage } from '../utils'
+import './RegisterForm.css'
 
 const { Title, Text } = Typography
 
@@ -19,7 +22,7 @@ type RegisterFields = {
   email: string
   password: string
   confirmPassword: string
-  terms?: boolean
+  agreement?: boolean
 }
 
 function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
@@ -42,9 +45,8 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
       // Redirect to dashboard after successful registration
       navigate(ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
-      console.error('Register error:', err)
-      const e = err as any
-      message.error(e?.data?.message || e?.message || 'Sign up failed')
+      const errorMessage = getErrorMessage(err, 'Sign up failed')
+      message.error(errorMessage)
       onError?.(err)
     } finally {
       setLoading(false)
@@ -52,16 +54,9 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
   }
 
   return (
-    <Card
-      style={{
-        width: '100%',
-        margin: '0 auto',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-        borderRadius: '8px',
-      }}
-    >
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <div style={{ textAlign: 'center' }}>
+    <Card className="register-form-card">
+      <Space direction="vertical" size="large" className="register-form-space">
+        <div className="register-form-header">
           <Title level={2}>Sign Up</Title>
           <Text type="secondary">Create a new account to get started</Text>
         </div>
@@ -77,12 +72,13 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Form.Item
             name="firstName"
             label="First Name"
+            normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your first name!' },
-              { min: 2, message: 'First name must be at least 2 characters!' },
-              { max: 50, message: 'First name must not exceed 50 characters!' },
+              { min: VALIDATION_LIMITS.NAME_MIN_LENGTH, message: 'First name must be at least 2 characters!' },
+              { max: VALIDATION_LIMITS.NAME_MAX_LENGTH, message: 'First name must not exceed 50 characters!' },
               {
-                pattern: /^[a-zA-ZÀ-ỹ\s'-]+$/,
+                pattern: NAME_PATTERN,
                 message: 'First name can only contain letters, spaces, hyphens, and apostrophes!',
               },
             ]}
@@ -93,12 +89,13 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Form.Item
             name="lastName"
             label="Last Name"
+            normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your last name!' },
-              { min: 2, message: 'Last name must be at least 2 characters!' },
-              { max: 50, message: 'Last name must not exceed 50 characters!' },
+              { min: VALIDATION_LIMITS.NAME_MIN_LENGTH, message: 'Last name must be at least 2 characters!' },
+              { max: VALIDATION_LIMITS.NAME_MAX_LENGTH, message: 'Last name must not exceed 50 characters!' },
               {
-                pattern: /^[a-zA-ZÀ-ỹ\s'-]+$/,
+                pattern: NAME_PATTERN,
                 message: 'Last name can only contain letters, spaces, hyphens, and apostrophes!',
               },
             ]}
@@ -109,13 +106,14 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Form.Item
             name="email"
             label="Email"
+            normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your email!' },
               {
-                pattern: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+                pattern: EMAIL_PATTERN,
                 message: 'Invalid email format!',
               },
-              { max: 255, message: 'Email must not exceed 255 characters!' },
+              { max: VALIDATION_LIMITS.EMAIL_MAX_LENGTH, message: 'Email must not exceed 255 characters!' },
             ]}
           >
             <Input prefix={<MailOutlined />} placeholder="Enter your email" />
@@ -126,10 +124,10 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
             label="Password"
             rules={[
               { required: true, message: 'Please enter your password!' },
-              { min: 8, message: 'Password must be at least 8 characters!' },
-              { max: 100, message: 'Password must not exceed 100 characters!' },
+              { min: VALIDATION_LIMITS.PASSWORD_MIN_LENGTH_REGISTER, message: 'Password must be at least 8 characters!' },
+              { max: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH, message: 'Password must not exceed 100 characters!' },
               {
-                pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/,
+                pattern: PASSWORD_PATTERN,
                 message: 'Password must contain uppercase, lowercase, number and special character!',
               },
             ]}
@@ -156,8 +154,8 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
 
                   // Check if password meets all requirements
                   if (password) {
-                    const minLength = password.length >= 8
-                    const hasPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?])/.test(password)
+                    const minLength = password.length >= VALIDATION_LIMITS.PASSWORD_MIN_LENGTH_REGISTER
+                    const hasPattern = PASSWORD_PATTERN.test(password)
 
                     if (!minLength || !hasPattern) {
                       return Promise.reject(new Error('Password must be valid first!'))
@@ -201,14 +199,14 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
               htmlType="submit"
               loading={loading}
               block
-              style={{ marginTop: 16 }}
+              className="register-form-submit-button"
             >
               Sign Up
             </Button>
           </Form.Item>
         </Form>
 
-        <div style={{ textAlign: 'center' }}>
+        <div className="register-form-footer">
           <Text>
             Already have an account?{' '}
             <Typography.Link
