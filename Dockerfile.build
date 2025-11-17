@@ -1,15 +1,17 @@
-# Dockerfile.build — base/builder image cài dependencies
+# Dockerfile.build - chỉ build layer dependencies
 FROM node:20-alpine
 
 WORKDIR /app
 
+# Cài thư viện C chuẩn cho Rollup
 RUN apk add --no-cache libc6-compat
 
-# Copy file khai báo dependencies
-COPY package.json package-lock.json ./
+# Biến môi trường để Rollup bỏ native binary
+ENV ROLLUP_SKIP_NODEJS_NATIVE_BUILD=1
+ENV NODE_ENV=development
 
-# Cài đặt dependencies
-RUN npm ci
+# Copy package.json + package-lock.json
+COPY package*.json ./
 
-# Image này sẽ được build và tag:
-# docker build -f Dockerfile.build -t roadmap-frontend-builder:latest .
+# Cài dependencies trong container
+RUN npm install
