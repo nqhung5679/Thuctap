@@ -2,18 +2,18 @@
  * Application constants
  */
 
-import { profile } from "console"
+import { profile } from 'console'
 
 // API endpoints
 export const API_ENDPOINTS = {
   BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
   AUTH: {
-    LOGIN: '/api/v1/users/login',
-    REGISTER: '/api/v1/users/register',
-    LOGOUT: '/api/v1/users/logout',
-    REFRESH: '/api/v1/users/refresh',
-    FORGOT_PASSWORD: '/api/v1/users/forgot-password',
-    RESET_PASSWORD: '/api/v1/users/reset-password',
+    LOGIN: '/api/users/login',
+    REGISTER: '/api/users/register',
+    LOGOUT: '/api/users/logout',
+    REFRESH: '/api/users/refresh',
+    FORGOT_PASSWORD: '/api/users/forgot-password',
+    RESET_PASSWORD: '/api/users/reset-password',
     GOOGLE_LOGIN: '/oauth2/authorize/google',
   },
 } as const
@@ -43,7 +43,7 @@ export const STORAGE_KEYS = {
   REFRESH_TOKEN: 'refresh_token',
   TOKEN_TYPE: 'token_type',
   EXPIRES_AT: 'expires_at',
-  USER: 'auth_user'
+  USER: 'auth_user',
 } as const
 
 // HTTP status codes
@@ -63,4 +63,3 @@ export const PAGINATION = {
   DEFAULT_PAGE_SIZE: 10,
   PAGE_SIZE_OPTIONS: ['10', '20', '50', '100'],
 } as const
-
