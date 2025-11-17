@@ -4,7 +4,7 @@
 
 // API endpoints
 export const API_ENDPOINTS = {
-  BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080',
+  BASE_URL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8386',
   AUTH: {
     LOGIN: '/api/users/login',
     REGISTER: '/api/users/register',
