@@ -50,6 +50,26 @@ export const login = async (credentials: {
   password: string
   remember?: boolean
 }): Promise<AuthResponse> => {
+  // Mock test account for frontend development
+  if (credentials.email === 'qnhu@gmail.com' && credentials.password === 'Qnhu123!') {
+    const mockResponse: AuthResponse = {
+      tokenType: 'Bearer',
+      accessToken: 'mock_access_token_' + Date.now(),
+      refreshToken: 'mock_refresh_token_' + Date.now(),
+      expiresIn: 3600, // 1 hour
+      user: {
+        id: 'mock_user_id',
+        email: 'qnhu@gmail.com',
+        firstName: 'Quynh',
+        lastName: 'Nhu',
+        active: true,
+        roleNames: ['USER']
+      }
+    }
+    persistAuth(mockResponse)
+    return mockResponse
+  }
+
   const response = await post<AuthResponse>(API_ENDPOINTS.AUTH.LOGIN, credentials)
   persistAuth(response)
   return response

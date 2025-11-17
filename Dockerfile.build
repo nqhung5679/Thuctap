@@ -1,0 +1,15 @@
+# Dockerfile.build — base/builder image cài dependencies
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat
+
+# Copy file khai báo dependencies
+COPY package.json package-lock.json ./
+
+# Cài đặt dependencies
+RUN npm ci
+
+# Image này sẽ được build và tag:
+# docker build -f Dockerfile.build -t roadmap-frontend-builder:latest .

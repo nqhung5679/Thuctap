@@ -1,15 +1,16 @@
+version: '3.8'
+
 services:
   frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile.run
-    container_name: roadmap-dev-server
+    image: roadmap-frontend:latest
+    container_name: roadmap-frontend-app
     ports:
-      - "5173:5173"
+      - '${VITE_PORT:-5173}:5173'
     environment:
-      - VITE_API_URL 
+      # URL API backend mà FE sẽ gọi (lấy từ .env.dev)
+      VITE_API_URL: ${VITE_API_URL}
     networks:
-      - publish
+      - roadmap-network
     develop:
       watch:
         - action: sync
@@ -21,6 +22,6 @@ services:
           path: package.json
 
 networks:
-  publish:
+  roadmap-network:
     external: true
-    name: ${PUBLISH_NET}
+    name: ${NETWORK_NAME}
