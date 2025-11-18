@@ -46,27 +46,29 @@ const persistAuth = (payload: AuthResponse): void => {
   if (payload?.user) setStorageItem<AuthUser>(STORAGE_KEYS.USER, payload.user)
 }
 
-export const login = async (credentials: {
+export const login = (credentials: {
   email: string
   password: string
   remember?: boolean
 }): Promise<AuthResponse> => {
-  const response = await post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.LOGIN, credentials)
-  const data = unwrapApiResponse(response)
-  persistAuth(data)
-  return data
+  return post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.LOGIN, credentials).then((response) => {
+    const data = unwrapApiResponse(response)
+    persistAuth(data)
+    return data
+  })
 }
 
-export const register = async (payload: {
+export const register = (payload: {
   email: string
   password: string
   firstName?: string
   lastName?: string
 }): Promise<AuthResponse> => {
-  const response = await post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.REGISTER, payload)
-  const data = unwrapApiResponse(response)
-  if (data?.accessToken) persistAuth(data)
-  return data
+  return post<ApiResponse<AuthResponse>>(API_ENDPOINTS.AUTH.REGISTER, payload).then((response) => {
+    const data = unwrapApiResponse(response)
+    if (data?.accessToken) persistAuth(data)
+    return data
+  })
 }
 
 export const loginWithGoogle = (): void => {
@@ -77,28 +79,35 @@ export const loginWithGoogle = (): void => {
   window.location.assign(url)
 }
 
-export const forgotPassword = async (payload: { email: string }): Promise<unknown> => {
+export const forgotPassword = (payload: { email: string }): Promise<unknown> => {
   return post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, payload)
 }
 
-export const logout = async (): Promise<void> => {
+export const logout = (): Promise<void> => {
   const refreshToken = getStorageItem<string>(STORAGE_KEYS.REFRESH_TOKEN)
 
-  // Call API to invalidate refresh token on server
-  try {
-    if (refreshToken) {
-      await post(API_ENDPOINTS.AUTH.LOGOUT, { refreshToken })
-    }
-  } catch (error) {
-    // Even if API call fails, still clear local storage
-    console.error('Logout API error:', error)
+  const cleanup = () => {
+    removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+    removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+    removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+    removeStorageItem(STORAGE_KEYS.USER)
   }
 
-  // Always clear local storage regardless of API result
-  removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-  removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-  removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
-  removeStorageItem(STORAGE_KEYS.USER)
+  if (refreshToken) {
+    return post(API_ENDPOINTS.AUTH.LOGOUT, { refreshToken })
+      .catch((error) => {
+        console.error('Logout API error:', error)
+      })
+      .then(() => {
+        // Đảm bảo promise trả về void
+      })
+      .finally(() => {
+        cleanup()
+      })
+  } else {
+    cleanup()
+    return Promise.resolve()
+  }
 }
 
 export const getCurrentUser = (): AuthUser | null => getStorageItem<AuthUser>(STORAGE_KEYS.USER)
@@ -114,22 +123,22 @@ export interface UserProfileResponse {
   roleNames?: string[]
 }
 
-export const getProfile = async (): Promise<UserProfileResponse> => {
-  const response = await get<ApiResponse<UserProfileResponse>>(API_ENDPOINTS.AUTH.PROFILE)
-  const data = unwrapApiResponse(response)
-  // Update local storage with fresh user data
-  const user: AuthUser = {
-    id: data.id,
-    email: data.email,
-    firstName: data.firstName,
-    lastName: data.lastName,
-    avatarUrl: data.avatarUrl,
-    bio: data.bio,
-    active: data.active,
-    roleNames: data.roleNames,
-  }
-  setStorageItem<AuthUser>(STORAGE_KEYS.USER, user)
-  return data
+export const getProfile = (): Promise<UserProfileResponse> => {
+  return get<ApiResponse<UserProfileResponse>>(API_ENDPOINTS.AUTH.PROFILE).then((response) => {
+    const data = unwrapApiResponse(response)
+    const user: AuthUser = {
+      id: data.id,
+      email: data.email,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      avatarUrl: data.avatarUrl,
+      bio: data.bio,
+      active: data.active,
+      roleNames: data.roleNames,
+    }
+    setStorageItem<AuthUser>(STORAGE_KEYS.USER, user)
+    return data
+  })
 }
 
 export interface ChangePasswordRequest {
@@ -137,7 +146,8 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
-export const changePassword = async (payload: ChangePasswordRequest): Promise<void> => {
-  const response = await post<ApiResponse<null>>(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload)
-  unwrapApiResponse(response)
+export const changePassword = (payload: ChangePasswordRequest): Promise<void> => {
+  return post<ApiResponse<null>>(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload).then((response) => {
+    unwrapApiResponse(response)
+  })
 }
