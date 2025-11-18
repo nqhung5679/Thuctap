@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider } from 'antd'
+import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Divider, Alert } from 'antd'
 import type { FormProps } from 'antd'
 import { UserOutlined, LockOutlined, GoogleOutlined } from '@ant-design/icons'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { login, loginWithGoogle, AuthResponse } from '../services/authService'
 import { ROUTES } from '@/shared/constants'
-import { EMAIL_PATTERN, VALIDATION_LIMITS } from '../constants'
-import { getErrorMessage } from '../utils'
+import { VALIDATION_LIMITS } from '../constants'
 import './Login.css'
 
 const { Title, Text } = Typography
@@ -28,11 +27,13 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
   const [form] = Form.useForm<LoginFields>()
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [loginError, setLoginError] = useState<string | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
 
   const handleSubmit : FormProps<LoginFields>['onFinish'] = async (values) => {
     setLoading(true)
+    setLoginError(null)
     try {
       const res = await login({ email: values.email, password: values.password, remember: values.remember })
       message.success('Signed in successfully')
@@ -42,8 +43,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
       const from = (location.state as { from?: { pathname: string } })?.from?.pathname
       navigate(from || ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
-      const errorMessage = getErrorMessage(err, 'Sign in failed')
-      message.error(errorMessage)
+      setLoginError('Invalid email or password')
       onError?.(err)
     } finally {
       setLoading(false)
@@ -66,6 +66,15 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
           <Text type="secondary">Please enter your login credentials</Text>
         </div>
 
+        {loginError && (
+          <Alert
+            type="error"
+            message={loginError}
+            showIcon
+            className="login-form-error-alert"
+          />
+        )}
+
         <Form
           form={form}
           name="login"
@@ -80,10 +89,6 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
             normalize={(value) => value?.trim()}
             rules={[
               { required: true, message: 'Please enter your email!' },
-              {
-                pattern: EMAIL_PATTERN,
-                message: 'Invalid email format!',
-              },
               { max: VALIDATION_LIMITS.EMAIL_MAX_LENGTH, message: 'Email must not exceed 255 characters!' },
             ]}
           >
@@ -95,7 +100,6 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
             label="Password"
             rules={[
               { required: true, message: 'Please enter your password!' },
-              { min: VALIDATION_LIMITS.PASSWORD_MIN_LENGTH, message: 'Password must be at least 6 characters!' },
               { max: VALIDATION_LIMITS.PASSWORD_MAX_LENGTH, message: 'Password must not exceed 100 characters!' },
             ]}
           >

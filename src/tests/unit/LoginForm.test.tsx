@@ -135,16 +135,6 @@ describe('LoginForm', () => {
       })
     })
 
-    it('should show error when email format is invalid', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<LoginForm />)
-      await user.type(screen.getByLabelText(/email/i), 'invalid-email')
-      await user.tab()
-      await waitFor(() => {
-        expect(screen.getByText(/invalid email format/i)).toBeInTheDocument()
-      })
-    })
-
     it('should show error when email is too long', async () => {
       const user = userEvent.setup()
       renderWithRouter(<LoginForm />)
@@ -164,17 +154,6 @@ describe('LoginForm', () => {
       await clickSubmit(user)
       await waitFor(() => {
         expect(screen.getByText(/please enter your password/i)).toBeInTheDocument()
-      })
-    })
-
-    it('should show error when password is too short', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<LoginForm />)
-      const passwordInput = screen.getByLabelText(/^password$/i)
-      await user.type(passwordInput, 'Short')
-      await user.click(screen.getByLabelText(/email/i)) // Click to another field to trigger validation
-      await waitFor(() => {
-        expect(screen.getByText(/password must be at least 6 characters/i)).toBeInTheDocument()
       })
     })
 
@@ -250,12 +229,9 @@ describe('LoginForm', () => {
       })
     })
 
-    it('should handle login error', async () => {
+    it('should show alert message when login fails', async () => {
       const user = userEvent.setup()
-      const mockError = {
-        data: { message: 'Invalid credentials' },
-        message: 'Login failed',
-      }
+      const mockError = { message: 'Invalid credentials' }
       vi.mocked(authService.login).mockRejectedValue(mockError)
       renderWithRouter(<LoginForm onError={mockOnError} />)
 
@@ -263,35 +239,8 @@ describe('LoginForm', () => {
       await clickSubmit(user)
 
       await waitFor(() => {
-        expect(message.error).toHaveBeenCalledWith('Invalid credentials')
+        expect(screen.getByText('Invalid email or password')).toBeInTheDocument()
         expect(mockOnError).toHaveBeenCalledWith(mockError)
-      })
-    })
-
-    it('should handle login error without data.message', async () => {
-      const user = userEvent.setup()
-      const mockError = { message: 'Network error' }
-      vi.mocked(authService.login).mockRejectedValue(mockError)
-      renderWithRouter(<LoginForm />)
-
-      await fillValidForm(user)
-      await clickSubmit(user)
-
-      await waitFor(() => {
-        expect(message.error).toHaveBeenCalledWith('Network error')
-      })
-    })
-
-    it('should show default error message when error has no message', async () => {
-      const user = userEvent.setup()
-      vi.mocked(authService.login).mockRejectedValue({})
-      renderWithRouter(<LoginForm />)
-
-      await fillValidForm(user)
-      await clickSubmit(user)
-
-      await waitFor(() => {
-        expect(message.error).toHaveBeenCalledWith('Sign in failed')
       })
     })
 
