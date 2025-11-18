@@ -12,5 +12,7 @@ build:
     paths:
       - dist
     expire_in: 1 week
+  tags:
+    - roadmap-local-f0
   only:
     - branches
