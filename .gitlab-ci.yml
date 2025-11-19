@@ -13,6 +13,6 @@ build:
       - dist
     expire_in: 1 week
   tags:
-    - roadmap-local-f0
+    - roadmap-local-f1
   only:
     - branches
