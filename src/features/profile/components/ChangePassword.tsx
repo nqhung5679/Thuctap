@@ -2,7 +2,7 @@
 import { useState } from 'react'
 
 // 2. Third-party libraries
-import { Form, Input, Button, Card, message, ConfigProvider } from 'antd'
+import { Form, Input, Button, message, ConfigProvider } from 'antd'
 import { LockOutlined } from '@ant-design/icons'
 import type { FormProps } from 'antd'
 
@@ -22,7 +22,6 @@ import './ChangePassword.css'
 function ChangePassword(): React.ReactElement {
   const [form] = Form.useForm<ChangePasswordData>()
   const [loading, setLoading] = useState<boolean>(false)
-  const [success, setSuccess] = useState<boolean>(false)
 
   const onFinish: FormProps<ChangePasswordData>['onFinish'] = async (values) => {
     setLoading(true)
@@ -42,12 +41,6 @@ function ChangePassword(): React.ReactElement {
       
       // Reset form fields (this also clears validation states)
       form.resetFields()
-      setSuccess(true)
-      
-      // Reset success state after a short delay to allow visual feedback
-      setTimeout(() => {
-        setSuccess(false)
-      }, 2000)
     } catch (error) {
       console.error('Change password error:', error)
       
@@ -85,37 +78,29 @@ function ChangePassword(): React.ReactElement {
 
   return (
     <div className="change-password">
-      <Card>
-        <ConfigProvider
-          form={{
-            requiredMark: (label, { required }) =>
-              required ? (
-                <>
-                  {label} <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span>
-                </>
-              ) : (
-                label
-              ),
-          }}
+      <ConfigProvider
+        form={{
+          requiredMark: (label, { required }) =>
+            required ? (
+              <>
+                {label} <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span>
+              </>
+            ) : (
+              label
+            ),
+        }}
+      >
+        <Form
+          form={form}
+          name="changePassword"
+          onFinish={onFinish}
+          layout="vertical"
+          autoComplete="off"
+          size="large"
+          className="change-password-form"
         >
-          <Form
-            form={form}
-            name="changePassword"
-            onFinish={onFinish}
-            layout="vertical"
-            autoComplete="off"
-            size="large"
-          >
-            <Form.Item
-              label="Old Password"
-              name="oldPassword"
-              required
-              rules={[{ validator: validateOldPassword }]}
-            >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Enter old password"
-            />
+          <Form.Item label="Old Password" name="oldPassword" required rules={[{ validator: validateOldPassword }]}>
+            <Input.Password prefix={<LockOutlined />} placeholder="Enter old password" />
           </Form.Item>
 
           <Form.Item
@@ -130,10 +115,7 @@ function ChangePassword(): React.ReactElement {
               },
             ]}
           >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Enter new password"
-            />
+            <Input.Password prefix={<LockOutlined />} placeholder="Enter new password" />
           </Form.Item>
 
           <Form.Item
@@ -152,10 +134,7 @@ function ChangePassword(): React.ReactElement {
               }),
             ]}
           >
-            <Input.Password
-              prefix={<LockOutlined />}
-              placeholder="Confirm new password"
-            />
+            <Input.Password prefix={<LockOutlined />} placeholder="Confirm new password" />
           </Form.Item>
 
           <Form.Item>
@@ -164,8 +143,7 @@ function ChangePassword(): React.ReactElement {
             </Button>
           </Form.Item>
         </Form>
-        </ConfigProvider>
-      </Card>
+      </ConfigProvider>
     </div>
   )
 }
