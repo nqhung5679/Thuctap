@@ -47,6 +47,5 @@ export const unwrapApiResponse = <T>(response: ApiResponse<T>): T => {
   if (!response.success) {
     throw new Error(response.error?.message || 'API request failed')
   }
-  // data can be null for success responses (e.g., 204 No Content equivalent)
   return response.data as T
 }

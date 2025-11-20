@@ -1,8 +1,3 @@
-/**
- * Shared utility functions (TypeScript)
- */
-
-// -- Dates --
 export const formatDate = (date: Date | string | number, format: 'YYYY-MM-DD' | 'YYYY-MM-DD HH:mm:ss' = 'YYYY-MM-DD'): string => {
   if (date === undefined || date === null) return ''
   const d = new Date(date)
@@ -17,7 +12,6 @@ export const formatDate = (date: Date | string | number, format: 'YYYY-MM-DD' | 
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
 }
 
-// -- Storage helpers --
 export const setStorageItem = <T = unknown>(key: string, value: T): void => {
   try {
     const serialized = typeof value === 'string' ? value : JSON.stringify(value)

@@ -1,20 +1,12 @@
-// 1. React imports
-import { useState, useEffect, useMemo } from 'react'
-
-// 2. Third-party libraries
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Card, Descriptions, Avatar, Typography, Spin, Alert, Button, Menu } from 'antd'
-import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined } from '@ant-design/icons'
 import type { MenuProps } from 'antd'
-
-// 3. Internal imports - Components
-import ChangePassword from './ChangePassword'
-
-// 4. Internal imports - Services/Utils
+import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined } from '@ant-design/icons'
 import { getProfile, type UserProfileResponse } from '@/features/auth/services'
-
-// 5. Styles
 import './Profile.css'
-import './ChangePassword.css'
+
+const ChangePassword = lazy(() => import('./ChangePassword'))
 
 const { Title, Text } = Typography
 
@@ -31,46 +23,58 @@ const NAV_ITEMS: MenuProps['items'] = [
   },
 ]
 
-/**
- * Profile Component
- * Trang profile hiển thị thông tin user và cho phép đổi mật khẩu
- */
 function Profile(): React.ReactElement {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'info'
+
   const [user, setUser] = useState<UserProfileResponse | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
-  const [activeSection, setActiveSection] = useState<string>('info')
 
-  const loadProfile = async (): Promise<void> => {
+  const loadProfile = async (signal?: AbortSignal): Promise<void> => {
     setLoading(true)
     setError(null)
     try {
       const profileData = await getProfile()
-      setUser(profileData)
+      if (!signal?.aborted) {
+        setUser(profileData)
+      }
     } catch (err) {
-      console.error('Failed to load profile:', err)
-      const errorMessage = err instanceof Error ? err.message : 'Failed to load profile'
-      setError(errorMessage)
+      if (!signal?.aborted) {
+        console.error('Failed to load profile:', err)
+        const errorMessage = err instanceof Error ? err.message : 'Failed to load profile'
+        setError(errorMessage)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
-    loadProfile()
+    const controller = new AbortController()
+    loadProfile(controller.signal)
+    return () => controller.abort()
   }, [])
 
-  const activeNav = useMemo(
-    () => NAV_ITEMS?.find((item) => item && 'key' in item && item.key === activeSection),
-    [activeSection],
+  const activeNavLabel = useMemo(
+    () => NAV_ITEMS?.find((item) => item && 'key' in item && item.key === activeTab),
+    [activeTab],
   )
 
-  const renderProfileInfo = (): React.ReactNode => {
+  const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
+    setSearchParams({ tab: key })
+  }
+
+  const renderProfileContent = () => {
     if (loading) {
       return (
         <div className="profile-loader">
           <Spin size="large" />
-          <Text type="secondary">Loading your profile...</Text>
+          <Text type="secondary" style={{ marginTop: 16 }}>
+            Loading your profile...
+          </Text>
         </div>
       )
     }
@@ -83,7 +87,7 @@ function Profile(): React.ReactElement {
           type="error"
           showIcon
           action={
-            <Button size="small" icon={<ReloadOutlined />} onClick={loadProfile}>
+            <Button size="small" icon={<ReloadOutlined />} onClick={() => loadProfile()}>
               Retry
             </Button>
           }
@@ -91,9 +95,7 @@ function Profile(): React.ReactElement {
       )
     }
 
-    if (!user) {
-      return null
-    }
+    if (!user) return null
 
     return (
       <div className="profile-details">
@@ -118,28 +120,23 @@ function Profile(): React.ReactElement {
           <Descriptions.Item label="First Name">{user.firstName || '-'}</Descriptions.Item>
           <Descriptions.Item label="Last Name">{user.lastName || '-'}</Descriptions.Item>
           <Descriptions.Item label="Bio">{user.bio || '-'}</Descriptions.Item>
-          {user.roleNames && user.roleNames.length > 0 && (
+
+          {user.roleNames && user.roleNames.length > 0 ? (
             <Descriptions.Item label="Roles">{user.roleNames.join(', ')}</Descriptions.Item>
-          )}
+          ) : null}
+
           <Descriptions.Item label="Status">
             <Text type={user.active ? 'success' : 'danger'}>{user.active ? 'Active' : 'Inactive'}</Text>
           </Descriptions.Item>
         </Descriptions>
 
         <div className="profile-actions">
-          <Button icon={<ReloadOutlined />} onClick={loadProfile}>
+          <Button icon={<ReloadOutlined />} onClick={() => loadProfile()}>
             Refresh Profile
           </Button>
         </div>
       </div>
     )
-  }
-
-  const renderContent = (): React.ReactNode => {
-    if (activeSection === 'password') {
-      return <ChangePassword />
-    }
-    return renderProfileInfo()
   }
 
   return (
@@ -157,16 +154,32 @@ function Profile(): React.ReactElement {
             <Menu
               mode="inline"
               items={NAV_ITEMS}
-              selectedKeys={[activeSection]}
-              onClick={({ key }) => setActiveSection(key)}
+              selectedKeys={[activeTab]}
+              onClick={handleMenuClick}
               className="profile-menu"
             />
           </aside>
           <section className="profile-main">
             <div className="profile-content-header">
-              <Title level={3}>{(activeNav && 'label' in activeNav && activeNav.label) || 'Profile'}</Title>
+              <Title level={3}>
+                {(activeNavLabel && 'label' in activeNavLabel && activeNavLabel.label) || 'Profile'}
+              </Title>
             </div>
-            <div className="profile-info-content">{renderContent()}</div>
+            <div className="profile-info-content">
+              {activeTab === 'password' ? (
+                <Suspense
+                  fallback={
+                    <div className="profile-loader">
+                      <Spin />
+                    </div>
+                  }
+                >
+                  <ChangePassword />
+                </Suspense>
+              ) : (
+                renderProfileContent()
+              )}
+            </div>
           </section>
         </div>
       </Card>
@@ -175,4 +188,3 @@ function Profile(): React.ReactElement {
 }
 
 export default Profile
-
