@@ -5,9 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { message } from 'antd'
 import RegisterForm from '@/features/auth/components/RegisterForm'
 import * as authService from '@/features/auth/services/authService'
-import type { AuthResponse } from '@/features/auth/types'
+import type { AuthResponse } from '@/features/auth/services/authService'
 
-// Thiết lập mocks
 vi.mock('antd', async () => {
   const actual = await vi.importActual('antd')
   return {
@@ -23,7 +22,16 @@ vi.mock('@/features/auth/services/authService', () => ({
   register: vi.fn(),
 }))
 
-describe('RegisterForm', () => {
+const mockNavigate = vi.fn()
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual('react-router-dom')
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  }
+})
+
+describe('RegisterForm Component - Unit Tests', () => {
   const mockOnSuccess = vi.fn()
   const mockOnError = vi.fn()
   const mockOnSwitchToLogin = vi.fn()
@@ -32,36 +40,32 @@ describe('RegisterForm', () => {
     accessToken: 'test-access-token',
     refreshToken: 'test-refresh-token',
     user: {
-      id: 'test-user-id',
+      id: 'user-id',
       email: 'test@example.com',
       firstName: 'John',
       lastName: 'Doe',
     },
   }
 
-  // Hàm helper
-  // Render component với Router context
-  const renderWithRouter = (component: React.ReactElement) => {
-    return render(<MemoryRouter>{component}</MemoryRouter>)
-  }
+  const renderWithRouter = (component: React.ReactElement) => render(<MemoryRouter>{component}</MemoryRouter>)
 
-  // Lấy nút submit
-  const getSubmitButton = (): HTMLElement => {
-    return screen.getByRole('button', { name: /sign up/i })
-  }
+  const getSubmitButton = (): HTMLElement => screen.getByRole('button', { name: /sign up/i })
 
-  const fillValidForm = async (user: UserEvent, email = 'john.doe@example.com') => {
-    await user.type(screen.getByLabelText(/first name/i), 'John')
-    await user.type(screen.getByLabelText(/last name/i), 'Doe')
-    await user.type(screen.getByLabelText(/email/i), email)
-    await user.type(screen.getByLabelText(/^password$/i), 'ValidPass123!')
-    await user.type(screen.getByLabelText(/confirm password/i), 'ValidPass123!')
+  const fillValidForm = async (user: UserEvent, overrides?: Partial<Record<string, string>>) => {
+    const values = {
+      firstName: overrides?.firstName ?? 'John',
+      lastName: overrides?.lastName ?? 'Doe',
+      email: overrides?.email ?? 'john.doe@example.com',
+      password: overrides?.password ?? 'ValidPass123!',
+      confirmPassword: overrides?.confirmPassword ?? 'ValidPass123!',
+    }
+
+    await user.type(screen.getByLabelText(/first name/i), values.firstName)
+    await user.type(screen.getByLabelText(/last name/i), values.lastName)
+    await user.type(screen.getByLabelText(/email/i), values.email)
+    await user.type(screen.getByLabelText(/^password$/i), values.password)
+    await user.type(screen.getByLabelText(/confirm password/i), values.confirmPassword)
     await user.click(screen.getByRole('checkbox'))
-  }
-
-  const clickSubmit = async (user: UserEvent) => {
-    const submitButton = getSubmitButton()
-    await user.click(submitButton)
   }
 
   beforeEach(() => {
@@ -72,8 +76,8 @@ describe('RegisterForm', () => {
     vi.restoreAllMocks()
   })
 
-  describe('Rendering', () => {
-    it('should render all form fields', () => {
+  describe('Unit: Component Rendering', () => {
+    it('renders all required form controls', () => {
       renderWithRouter(<RegisterForm />)
       expect(screen.getByLabelText(/first name/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/last name/i)).toBeInTheDocument()
@@ -81,281 +85,241 @@ describe('RegisterForm', () => {
       expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument()
       expect(screen.getByRole('checkbox')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument()
+      expect(getSubmitButton()).toBeInTheDocument()
     })
 
-    it('should render title and description', () => {
+    it('renders heading and supporting text', () => {
       renderWithRouter(<RegisterForm />)
       expect(screen.getAllByText('Sign Up')[0]).toBeInTheDocument()
       expect(screen.getByText('Create a new account to get started')).toBeInTheDocument()
     })
 
-    it('should render switch to login link', () => {
-      renderWithRouter(<RegisterForm onSwitchToLogin={mockOnSwitchToLogin} />)
+    it('renders switch-to-login footer text', () => {
+      renderWithRouter(<RegisterForm />)
       expect(screen.getByText(/already have an account/i)).toBeInTheDocument()
     })
   })
 
-  describe('Form Validation', () => {
-    it('should show error when firstName is empty', async () => {
+  describe('Unit: Validation Rules', () => {
+    it('validates first name requirements', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm />)
-      await clickSubmit(user)
-      await waitFor(() => {
-        expect(screen.getByText(/please enter your first name/i)).toBeInTheDocument()
-      })
-    })
+      await getSubmitButton().click()
+      await waitFor(() => expect(screen.getByText(/please enter your first name/i)).toBeInTheDocument())
 
-    it('should show error when firstName is too short', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/first name/i), 'A')
+      const firstNameInput = screen.getByLabelText(/first name/i)
+      await user.type(firstNameInput, 'A')
       await user.tab()
-      await waitFor(() => {
+      await waitFor(() =>
         expect(screen.getByText(/first name must be at least 2 characters/i)).toBeInTheDocument()
-      })
-    })
+      )
 
-    it('should show error when firstName contains invalid characters', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/first name/i), 'John123')
+      await user.clear(firstNameInput)
+      await user.type(firstNameInput, 'John123')
       await user.tab()
-      await waitFor(() => {
+      await waitFor(() =>
         expect(
           screen.getByText(/first name can only contain letters, spaces, hyphens, and apostrophes/i)
         ).toBeInTheDocument()
-      })
+      )
     })
 
-    it('should show error when lastName is empty', async () => {
+    it('validates last name requirements', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm />)
-      await clickSubmit(user)
-      await waitFor(() => {
-        expect(screen.getByText(/please enter your last name/i)).toBeInTheDocument()
-      })
-    })
+      await getSubmitButton().click()
+      await waitFor(() => expect(screen.getByText(/please enter your last name/i)).toBeInTheDocument())
 
-    it('should show error when email is empty', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await clickSubmit(user)
-      await waitFor(() => {
-        expect(screen.getByText(/please enter your email/i)).toBeInTheDocument()
-      })
-    })
-
-    it('should show error when email format is invalid', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/email/i), 'invalid-email')
+      const lastNameInput = screen.getByLabelText(/last name/i)
+      await user.type(lastNameInput, 'B')
       await user.tab()
-      await waitFor(() => {
-        expect(screen.getByText(/invalid email format/i)).toBeInTheDocument()
-      })
-    })
+      await waitFor(() =>
+        expect(screen.getByText(/last name must be at least 2 characters/i)).toBeInTheDocument()
+      )
 
-    it('should show error when password is empty', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await clickSubmit(user)
-      await waitFor(() => {
-        expect(screen.getByText(/please enter your password/i)).toBeInTheDocument()
-      })
-    })
-
-    it('should show error when password is too short', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/^password$/i), 'Short1!')
+      await user.clear(lastNameInput)
+      await user.type(lastNameInput, 'Doe123')
       await user.tab()
-      await waitFor(() => {
-        expect(screen.getByText(/password must be at least 8 characters/i)).toBeInTheDocument()
-      })
-    })
-
-    it('should show error when password does not meet complexity requirements', async () => {
-      const user = userEvent.setup()
-      renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/^password$/i), 'simplepassword')
-      await user.tab()
-      await waitFor(() => {
+      await waitFor(() =>
         expect(
-          screen.getByText(
-            /password must contain uppercase, lowercase, number and special character/i
-          )
+          screen.getByText(/last name can only contain letters, spaces, hyphens, and apostrophes/i)
         ).toBeInTheDocument()
-      })
+      )
     })
 
-    it('should show error when confirmPassword does not match', async () => {
+    it('validates email rules (required, format, max length)', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm />)
-      await user.type(screen.getByLabelText(/^password$/i), 'ValidPass123!')
-      await user.type(screen.getByLabelText(/confirm password/i), 'DifferentPass123!')
+
+      await getSubmitButton().click()
+      await waitFor(() => expect(screen.getByText(/please enter your email/i)).toBeInTheDocument())
+
+      const emailInput = screen.getByLabelText(/email/i)
+      await user.type(emailInput, 'invalid-email')
       await user.tab()
-      await waitFor(() => {
-        expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument()
-      })
+      await waitFor(() => expect(screen.getByText(/invalid email format/i)).toBeInTheDocument())
+
+      const longEmail = `${'a'.repeat(250)}@example.com`
+      await user.clear(emailInput)
+      await user.paste(longEmail)
+      await user.tab()
+      
+      await waitFor(() =>
+        expect(screen.getByText(/email must not exceed 255 characters/i)).toBeInTheDocument()
+      )
     })
 
-    it('should show error when agreement is not checked', async () => {
+    it('validates password rules (required, length, complexity)', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm />)
-      await clickSubmit(user)
-      await waitFor(() => {
-        expect(screen.getByText(/you must agree to the terms/i)).toBeInTheDocument()
-      })
+
+      await getSubmitButton().click()
+      await waitFor(() => expect(screen.getByText(/please enter your password/i)).toBeInTheDocument())
+
+      const passwordInput = screen.getByLabelText(/^password$/i)
+      await user.type(passwordInput, 'Short1!')
+      await user.tab()
+      await waitFor(() =>
+        expect(screen.getByText(/password must be at least 8 characters/i)).toBeInTheDocument()
+      )
+
+      await user.clear(passwordInput)
+      await user.type(passwordInput, 'simplepassword')
+      await user.tab()
+      
+      await waitFor(() =>
+        expect(
+          screen.getByText(/password must contain uppercase, lowercase/i)
+        ).toBeInTheDocument()
+      )
+    })
+
+    it('validates confirm password and forced dependencies', async () => {
+      const user = userEvent.setup()
+      renderWithRouter(<RegisterForm />)
+
+      await user.type(screen.getByLabelText(/^password$/i), 'ValidPass123!')
+      await user.type(screen.getByLabelText(/confirm password/i), 'OtherPass123!')
+      await user.tab()
+      await waitFor(() => expect(screen.getByText(/passwords do not match/i)).toBeInTheDocument())
+    })
+
+    it('requires agreement checkbox to be checked', async () => {
+      renderWithRouter(<RegisterForm />)
+      await getSubmitButton().click()
+      await waitFor(() => expect(screen.getByText(/you must agree to the terms/i)).toBeInTheDocument())
     })
   })
 
-  describe('Form Submission', () => {
-    it('should submit form with valid data', async () => {
+  describe('Unit: handleSubmit Function', () => {
+    it('calls register API with trimmed payload', async () => {
       const user = userEvent.setup()
       vi.mocked(authService.register).mockResolvedValue(mockAuthResponse)
+      renderWithRouter(<RegisterForm />)
 
-      renderWithRouter(<RegisterForm onSuccess={mockOnSuccess} />)
+      await fillValidForm(user, { firstName: '  John  ', lastName: '  Doe  ' })
+      await getSubmitButton().click()
 
-      await fillValidForm(user)
-      await clickSubmit(user)
-
-      await waitFor(() => {
+      await waitFor(() =>
         expect(authService.register).toHaveBeenCalledWith({
           firstName: 'John',
           lastName: 'Doe',
           email: 'john.doe@example.com',
           password: 'ValidPass123!',
         })
-      })
+      )
+    })
+
+    it('shows success message, invokes callbacks and navigates on success', async () => {
+      const user = userEvent.setup()
+      vi.mocked(authService.register).mockResolvedValue(mockAuthResponse)
+      renderWithRouter(<RegisterForm onSuccess={mockOnSuccess} />)
+
+      await fillValidForm(user)
+      await getSubmitButton().click()
 
       await waitFor(() => {
         expect(message.success).toHaveBeenCalledWith('Account created successfully')
         expect(mockOnSuccess).toHaveBeenCalledWith(mockAuthResponse)
+        expect(mockNavigate).toHaveBeenCalledWith('/user/dashboard', { replace: true })
       })
     })
 
-    it('should trim string fields before submission', async () => {
+    it('handles API errors with custom message', async () => {
       const user = userEvent.setup()
-      vi.mocked(authService.register).mockResolvedValue(mockAuthResponse)
-      renderWithRouter(<RegisterForm />)
-
-      await user.type(screen.getByLabelText(/first name/i), '  John  ')
-      await user.type(screen.getByLabelText(/last name/i), '  Doe  ')
-      await user.type(screen.getByLabelText(/email/i), 'john.doe@example.com')
-      await user.type(screen.getByLabelText(/^password$/i), 'ValidPass123!')
-      await user.type(screen.getByLabelText(/confirm password/i), 'ValidPass123!')
-      await user.click(screen.getByRole('checkbox'))
-
-      await clickSubmit(user)
-
-      await waitFor(() => {
-        expect(authService.register).toHaveBeenCalledWith({
-          firstName: 'John',
-          lastName: 'Doe',
-          email: 'john.doe@example.com',
-          password: 'ValidPass123!',
-        })
-      })
-    })
-
-    it('should handle registration error', async () => {
-      const user = userEvent.setup()
-      const mockError = {
-        data: { message: 'Email already exists' },
-        message: 'Registration failed',
-      }
-      vi.mocked(authService.register).mockRejectedValue(mockError)
+      const apiError = { data: { message: 'Email already exists' }, message: 'Registration failed' }
+      vi.mocked(authService.register).mockRejectedValue(apiError)
       renderWithRouter(<RegisterForm onError={mockOnError} />)
 
-      await fillValidForm(user, 'existing@example.com')
-      await clickSubmit(user)
+      await fillValidForm(user, { email: 'exists@example.com' })
+      await getSubmitButton().click()
 
       await waitFor(() => {
         expect(message.error).toHaveBeenCalledWith('Email already exists')
-        expect(mockOnError).toHaveBeenCalledWith(mockError)
+        expect(mockOnError).toHaveBeenCalledWith(apiError)
       })
     })
 
-    it('should handle registration error without data.message', async () => {
+    it('falls back to error.message when data.message is missing', async () => {
       const user = userEvent.setup()
-      const mockError = { message: 'Network error' }
-      vi.mocked(authService.register).mockRejectedValue(mockError)
+      const apiError = { message: 'Network issue' }
+      vi.mocked(authService.register).mockRejectedValue(apiError)
       renderWithRouter(<RegisterForm />)
 
       await fillValidForm(user)
-      await clickSubmit(user)
+      await getSubmitButton().click()
 
-      await waitFor(() => {
-        expect(message.error).toHaveBeenCalledWith('Network error')
-      })
+      await waitFor(() => expect(message.error).toHaveBeenCalledWith('Network issue'))
     })
 
-    it('should show default error message when error has no message', async () => {
+    it('shows default error message when error has no message', async () => {
       const user = userEvent.setup()
       vi.mocked(authService.register).mockRejectedValue({})
       renderWithRouter(<RegisterForm />)
 
       await fillValidForm(user)
-      await clickSubmit(user)
+      await getSubmitButton().click()
 
-      await waitFor(
-        () => {
-          expect(message.error).toHaveBeenCalledWith('Sign up failed')
-        },
-        { timeout: 10000 }
-      )
+      await waitFor(() => expect(message.error).toHaveBeenCalledWith('Sign up failed'))
     })
+  })
 
-    it('should show loading state during submission', async () => {
+  describe('Unit: Loading State Management', () => {
+    it('sets loading state during async submission and resets after resolve', async () => {
       const user = userEvent.setup()
       let resolveRegister!: (value: AuthResponse) => void
-      let registerPromise!: Promise<AuthResponse>
-
-      vi.mocked(authService.register).mockImplementation(() => {
-        registerPromise = new Promise((resolve) => {
-          resolveRegister = resolve
-        })
-        return registerPromise
+      const registerPromise = new Promise<AuthResponse>((resolve) => {
+        resolveRegister = resolve
       })
+      vi.mocked(authService.register).mockReturnValue(registerPromise)
 
-      renderWithRouter(<RegisterForm onSuccess={mockOnSuccess} />)
-
+      renderWithRouter(<RegisterForm />)
       await fillValidForm(user)
 
       const submitButton = getSubmitButton()
       await user.click(submitButton)
 
       expect(await screen.findByLabelText('loading')).toBeInTheDocument()
+      expect(submitButton).toHaveClass('ant-btn-loading')
 
       await act(async () => {
         resolveRegister(mockAuthResponse)
         await registerPromise
       })
 
-      await waitFor(() => {
-        expect(mockOnSuccess).toHaveBeenCalledWith(mockAuthResponse)
-      })
-
-      await waitFor(
-        () => {
-          const button = getSubmitButton()
-          expect(button).not.toHaveClass('ant-btn-loading')
-        },
-        { timeout: 5000, interval: 50 }
-      )
+      await waitFor(() => expect(submitButton).not.toHaveClass('ant-btn-loading'))
     })
   })
 
-  describe('Callbacks', () => {
-    it('should call onSwitchToLogin when clicking sign in link', async () => {
+  describe('Unit: Callback Functions', () => {
+    it('calls onSwitchToLogin when clicking link', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm onSwitchToLogin={mockOnSwitchToLogin} />)
       await user.click(screen.getByText(/sign in now/i))
       expect(mockOnSwitchToLogin).toHaveBeenCalledTimes(1)
     })
 
-    it('should not call onSwitchToLogin if not provided', async () => {
+    it('does nothing when onSwitchToLogin is not provided', async () => {
       const user = userEvent.setup()
       renderWithRouter(<RegisterForm />)
       await user.click(screen.getByText(/sign in now/i))
