@@ -6,7 +6,6 @@
   min-height: calc(100vh - 64px);
 }
 
-/* Filter Section */
 .roadmap-list-filters {
   margin-bottom: 32px;
   padding: 24px;
@@ -25,18 +24,18 @@
   font-size: 14px;
 }
 
-.filter-select .ant-select-selector {
+.roadmap-list-filters .filter-select .ant-select-selector {
   border-radius: 8px;
-  border-color: #d9d9d9 !important;
+  border-color: #d9d9d9;
   transition: all 0.2s ease;
 }
 
-.filter-select:hover .ant-select-selector {
-  border-color: #40a9ff !important;
+.roadmap-list-filters .filter-select:hover .ant-select-selector {
+  border-color: #40a9ff;
 }
 
-.filter-select.ant-select-focused .ant-select-selector {
-  border-color: #1890ff !important;
+.roadmap-list-filters .filter-select.ant-select-focused .ant-select-selector {
+  border-color: #1890ff;
   box-shadow: 0 0 0 2px rgba(24, 144, 255, 0.2);
 }
 
@@ -66,7 +65,6 @@
   font-weight: 500;
 }
 
-/* Tags Dropdown Button */
 .tags-dropdown-trigger {
   width: 100%;
   cursor: pointer;
@@ -102,7 +100,6 @@
   flex-shrink: 0;
 }
 
-/* Tags Dropdown */
 .tags-dropdown .ant-dropdown-menu {
   padding: 0;
   border-radius: 12px;
@@ -185,8 +182,9 @@
 }
 
 .tag-item-selected:hover {
-  background: color-mix(in srgb, var(--tag-color, #1890ff) 90%, black);
-  border-color: color-mix(in srgb, var(--tag-color, #1890ff) 90%, black);
+  background: var(--tag-color, #1890ff);
+  border-color: var(--tag-color, #1890ff);
+  filter: brightness(0.9);
 }
 
 .tag-close {
@@ -208,12 +206,10 @@
   text-align: center;
 }
 
-/* Roadmap Grid */
 .roadmap-list-content {
   min-height: 400px;
 }
 
-/* Roadmap Card */
 .roadmap-card {
   height: 100%;
   min-height: 300px;
@@ -223,13 +219,11 @@
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   overflow: hidden;
   background: #ffffff;
-  /* Modern diffuse shadow - soft and subtle */
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 
 .roadmap-card:hover {
   transform: translateY(-4px);
-  /* Enhanced shadow on hover - still soft but more prominent */
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08), 0 4px 8px rgba(0, 0, 0, 0.04);
   border-color: #1890ff;
 }
@@ -271,9 +265,9 @@
 .roadmap-skill-tag {
   display: inline-block;
   padding: 6px 12px;
-  background-color: color-mix(in srgb, var(--skill-tag-color, #f5f5f5) 15%, white);
-  color: var(--skill-tag-color, #595959);
-  border: 1px solid color-mix(in srgb, var(--skill-tag-color, #d9d9d9) 30%, white);
+  background-color: var(--skill-tag-bg-color, #f5f5f5);
+  color: var(--skill-tag-base-color, #595959);
+  border: 1px solid var(--skill-tag-border-color, #d9d9d9);
   border-radius: 16px;
   font-size: 13px;
   font-weight: 500;
@@ -296,7 +290,7 @@
 
 .roadmap-tag {
   transition: all 0.2s ease;
-  background-color: color-mix(in srgb, var(--tag-color, #8c8c8c) 15%, transparent) !important;
+  background-color: var(--tag-bg-color, rgba(140, 140, 140, 0.15)) !important;
   border-color: var(--tag-color, #8c8c8c) !important;
   color: var(--tag-color, #8c8c8c) !important;
   font-size: 11px;
@@ -311,7 +305,6 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* Card Visual Section */
 .roadmap-card-visual {
   position: relative;
   width: 100%;
@@ -331,10 +324,6 @@
   display: block;
 }
 
-.roadmap-card-image-error {
-  display: none !important;
-}
-
 .roadmap-card:hover .roadmap-card-image {
   transform: scale(1.05);
 }
@@ -348,9 +337,9 @@
 
 .roadmap-category-tag {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  background-color: var(--category-color, #8c8c8c) !important;
-  border-color: var(--category-color, #8c8c8c) !important;
-  color: #fff !important;
+  background-color: var(--category-color, #8c8c8c);
+  border-color: var(--category-color, #8c8c8c);
+  color: #fff;
   font-weight: 600;
   font-size: 12px;
   padding: 4px 12px;
@@ -381,7 +370,6 @@
   letter-spacing: 0.5px;
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .roadmap-list-container {
     padding: 16px;
