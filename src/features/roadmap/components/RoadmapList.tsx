@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 
 import { Input, Select, Button, Row, Col, Empty, Dropdown } from 'antd'
-import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons'
+import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons'
 
 import type { Roadmap } from '../types'
 import RoadmapCard from './RoadmapCard'
@@ -15,11 +15,14 @@ import './RoadmapList.css'
 const { Search } = Input
 const { Option } = Select
 
+const PAGE_SIZE = 9
+
 function RoadmapList(): React.ReactElement {
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagDropdownOpen, setTagDropdownOpen] = useState<boolean>(false)
+  const [currentPage, setCurrentPage] = useState<number>(1)
 
   const [roadmaps] = useState<Roadmap[]>(MOCK_ROADMAPS)
 
@@ -48,6 +51,44 @@ function RoadmapList(): React.ReactElement {
       return matchesCategory && matchesSearch && matchesTags
     })
   }, [roadmaps, selectedCategory, debouncedSearchText, selectedTags])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [selectedCategory, debouncedSearchText, selectedTags])
+
+  const totalPages = Math.ceil(filteredRoadmaps.length / PAGE_SIZE) || 1
+  const visibleRoadmaps = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE
+    return filteredRoadmaps.slice(startIndex, startIndex + PAGE_SIZE)
+  }, [filteredRoadmaps, currentPage])
+
+  const canGoPrev = currentPage > 1
+  const canGoNext = currentPage < totalPages
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, index) => index + 1)
+    }
+
+    const pages: Array<number | 'ellipsis'> = [1]
+    const left = Math.max(2, currentPage - 1)
+    const right = Math.min(totalPages - 1, currentPage + 1)
+
+    if (left > 2) {
+      pages.push('ellipsis')
+    }
+
+    for (let page = left; page <= right; page += 1) {
+      pages.push(page)
+    }
+
+    if (right < totalPages - 1) {
+      pages.push('ellipsis')
+    }
+
+    pages.push(totalPages)
+    return pages
+  }, [totalPages, currentPage])
 
   const handleSearch = (value: string): void => {
     setSearchText(value)
@@ -161,7 +202,7 @@ function RoadmapList(): React.ReactElement {
       <div className="roadmap-list-content">
         {filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
-            {filteredRoadmaps.map((roadmap) => (
+            {visibleRoadmaps.map((roadmap) => (
               <Col key={roadmap.id} xs={24} sm={12} md={8} lg={8} xl={8}>
                 <RoadmapCard roadmap={roadmap} onClick={handleRoadmapClick} />
               </Col>
@@ -174,6 +215,54 @@ function RoadmapList(): React.ReactElement {
           />
         )}
       </div>
+      {filteredRoadmaps.length > 0 && (
+        <div className="roadmap-pagination">
+          <Button
+            size="large"
+            className="roadmap-pagination-nav"
+            disabled={!canGoPrev}
+            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+          >
+            <LeftOutlined />
+            <span>Previous</span>
+          </Button>
+          <div className="roadmap-pagination-pages">
+            {paginationItems.map((item, index) => {
+              if (item === 'ellipsis') {
+                return (
+                  <span key={`ellipsis-${index}`} className="roadmap-pagination-ellipsis">
+                    ...
+                  </span>
+                )
+              }
+
+              const pageNumber = item
+              const isActive = pageNumber === currentPage
+
+              return (
+                <Button
+                  key={pageNumber}
+                  size="large"
+                  className={`roadmap-pagination-page${isActive ? ' roadmap-pagination-page-active' : ''}`}
+                  type={isActive ? 'primary' : 'default'}
+                  onClick={() => setCurrentPage(pageNumber)}
+                >
+                  {pageNumber}
+                </Button>
+              )
+            })}
+          </div>
+          <Button
+            size="large"
+            className="roadmap-pagination-nav"
+            disabled={!canGoNext}
+            onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+          >
+            <span>Next</span>
+            <RightOutlined />
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

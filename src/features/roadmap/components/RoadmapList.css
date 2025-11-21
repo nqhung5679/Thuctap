@@ -335,6 +335,62 @@
   z-index: 2;
 }
 
+.roadmap-pagination {
+  margin: 40px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.roadmap-pagination-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  border: 1px solid #d9d9d9;
+  background: #fafafa;
+  color: #262626;
+  min-width: 120px;
+  justify-content: center;
+}
+
+.roadmap-pagination-nav:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.roadmap-pagination-pages {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.roadmap-pagination-page {
+  border-radius: 8px !important;
+  border-color: #d9d9d9;
+  min-width: 44px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 600;
+  color: #262626;
+}
+
+.roadmap-pagination-page-active {
+  background: #1890ff !important;
+  border-color: #1890ff !important;
+  color: #fff !important;
+  box-shadow: 0 4px 10px rgba(24, 144, 255, 0.3);
+}
+
+.roadmap-pagination-ellipsis {
+  color: #8c8c8c;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
 .roadmap-category-tag {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   background-color: var(--category-color, #8c8c8c);
