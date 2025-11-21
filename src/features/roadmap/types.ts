@@ -13,6 +13,8 @@ export interface Roadmap {
   totalItems?: number
   completedItems?: number
   color?: string
+  tags?: string[]
+  skillTags?: string[]
 }
 
 export interface RoadmapFilters {
