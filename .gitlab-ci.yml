@@ -1,18 +1,88 @@
 stages:
-  - build
+  - test
+  - docker_build
+  - docker_deploy
 
-build:
-  stage: build
+test:
+  stage: test
   image: node:20-alpine
-  before_script:
-    - npm install
-  script:
-    - npm run build
-  artifacts:
-    paths:
-      - dist
-    expire_in: 1 week
   tags:
     - roadmap-local-f1
+  before_script:
+    - npm ci
+  script:
+    - npm test
   only:
     - branches
+
+# ============================
+# STAGE 1 — BUILD DOCKER IMAGE
+# ============================
+docker_build:
+  stage: docker_build
+  image: node:20-alpine
+  tags:
+    - roadmap-local-f0
+  needs:
+    - test
+  before_script:
+    - apk add --no-cache docker-cli
+    - cd "$CI_PROJECT_DIR"
+  script:
+    - echo "===> [docker_build] Prepare environment file (.env)"
+    - |
+      if [ ! -f .env ] && [ -f .env.dev ]; then
+        echo "No .env found, copying from .env.dev"
+        cp .env.dev .env
+      else
+        echo ".env already exists or .env.dev not found - skipping copy"
+      fi
+    - echo "===> [docker_build] Build builder image (Dockerfile.build -> roadmap-frontend-builder:latest)"
+    - docker build -f Dockerfile.build -t roadmap-frontend-builder:latest .
+    - echo "===> [docker_build] Build runtime image (Dockerfile -> roadmap-frontend:latest)"
+    - docker build -f Dockerfile -t roadmap-frontend:latest .
+    - echo "===> [docker_build] Show roadmap-frontend images"
+    - docker images | grep roadmap-frontend || true
+
+# ============================
+# STAGE 2 — DEPLOY CONTAINERS
+# ============================
+docker_deploy:
+  stage: docker_deploy
+  image: docker:latest
+  tags:
+    - roadmap-local-f0
+  needs:
+    - docker_build
+  before_script:
+    - cd "$CI_PROJECT_DIR"
+  script:
+    - echo "===> [docker_deploy] Ensure environment file (.env)"
+    - |
+      if [ ! -f .env ] && [ -f .env.dev ]; then
+        echo "No .env found, copying from .env.dev"
+        cp .env.dev .env
+      else
+        echo ".env already exists or .env.dev not found - skipping copy"
+      fi
+    - echo "===> [docker_deploy] Ensure Docker network from NETWORK_NAME in .env"
+    - |
+      if [ -f .env ]; then
+        NETWORK_NAME_FROM_ENV=$(grep '^NETWORK_NAME=' .env | cut -d'=' -f2 || true)
+        if [ -n "$NETWORK_NAME_FROM_ENV" ]; then
+          echo "Creating network: $NETWORK_NAME_FROM_ENV (if not exists)"
+          docker network create "$NETWORK_NAME_FROM_ENV" || true
+        else
+          echo 'WARNING: NETWORK_NAME is empty in .env -> skipping network creation'
+        fi
+      else
+        echo 'WARNING: .env not found -> skipping network creation'
+      fi
+    - echo "===> [docker_deploy] Restart frontend stack via docker compose"
+    - docker compose down || true
+    - docker compose up -d
+    - echo "===> [docker_deploy] Running containers"
+    - docker ps
+  only:
+    - dev
+    - main
