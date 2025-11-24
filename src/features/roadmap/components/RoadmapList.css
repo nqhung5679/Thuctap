@@ -302,6 +302,12 @@
   z-index: 2;
 }
 
+.roadmap-card-category-top {
+  padding: 12px 20px 0;
+  display: flex;
+  justify-content: flex-start;
+}
+
 .roadmap-pagination {
   margin: 40px auto 0;
   display: flex;

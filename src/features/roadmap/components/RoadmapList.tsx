@@ -7,10 +7,10 @@ import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined } from '
 import type { Roadmap } from '../types'
 import { getRoadmaps } from '../services'
 import { useFormError } from '@/shared/hooks'
+import { CATEGORIES } from '../constants'
 
 import './RoadmapList.css'
 
-const { Search } = Input
 const { Option } = Select
 
 /**
@@ -31,7 +31,16 @@ function RoadmapList(): React.ReactElement {
   const pageSize = 9
   const { handleError } = useFormError()
 
-  const [roadmaps] = useState<Roadmap[]>(MOCK_ROADMAPS)
+  const [roadmaps, setRoadmaps] = useState<Roadmap[]>([])
+
+  // Category colors mapping
+  const categoryColors: Record<string, string> = {
+    Frontend: '#1890ff',
+    Backend: '#52c41a',
+    Fullstack: '#722ed1',
+    DevOps: '#fa8c16',
+    Mobile: '#eb2f96',
+  }
 
   // Tag colors mapping for skill tags
   const skillTagColors: Record<string, string> = {
@@ -97,12 +106,18 @@ function RoadmapList(): React.ReactElement {
             setTotalRecords(response.meta.pagination.total_records)
           }
         } else {
-          setError('Failed to load roadmaps')
+          const errorMessage = response.error?.status === 401 
+            ? 'Please log in to view roadmaps' 
+            : response.error?.message || 'Failed to load roadmaps'
+          setError(errorMessage)
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('Error loading roadmaps:', err)
-        handleError(err, 'Failed to load roadmaps')
-        setError('Failed to load roadmaps')
+        const errorMessage = err?.status === 401 || err?.response?.status === 401
+          ? 'Please log in to view roadmaps'
+          : err?.message || 'Failed to load roadmaps'
+        handleError(err, errorMessage)
+        setError(errorMessage)
       } finally {
         setLoading(false)
       }
@@ -160,7 +175,7 @@ function RoadmapList(): React.ReactElement {
   }
 
   const handleTagToggle = (tag: string): void => {
-    setSelectedTags((prev) => {
+    setTempSelectedTags((prev) => {
       if (prev.includes(tag)) {
         return prev.filter((t) => t !== tag)
       }
@@ -206,32 +221,34 @@ function RoadmapList(): React.ReactElement {
         className="roadmap-card"
         hoverable
         onClick={() => handleRoadmapClick(roadmap.id)}
-        bordered
+        variant="outlined"
         cover={
-          <div className="roadmap-card-visual">
-            {roadmap.avatar_url ? (
+          roadmap.avatar_url ? (
+            <div className="roadmap-card-visual">
               <img
                 src={roadmap.avatar_url}
                 alt={roadmap.name}
                 className="roadmap-card-image"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement
-                  target.classList.add('roadmap-card-image-error')
-                  const placeholder = target.nextElementSibling as HTMLElement
-                  if (placeholder) {
-                    placeholder.classList.add('no-image-placeholder-visible')
-                  }
+                  target.style.display = 'none'
                 }}
               />
-            ) : null}
-            <div className={`no-image-placeholder ${!roadmap.avatar_url ? 'no-image-placeholder-visible' : ''}`}>
-              {roadmap.icon ? (
-                <span className="roadmap-icon-placeholder">{roadmap.icon}</span>
-              ) : (
-                <span className="no-image-text">no image</span>
-              )}
+              <div className="roadmap-card-overlay">
+                <Tag
+                  className="roadmap-category-tag"
+                  style={{ '--category-color': categoryColor } as React.CSSProperties}
+                >
+                  {categoryName}
+                </Tag>
+              </div>
             </div>
-            <div className="roadmap-card-overlay">
+          ) : undefined
+        }
+      >
+        <div className="roadmap-card-content">
+          {!roadmap.avatar_url && (
+            <div className="roadmap-card-category-top">
               <Tag
                 className="roadmap-category-tag"
                 style={{ '--category-color': categoryColor } as React.CSSProperties}
@@ -239,10 +256,7 @@ function RoadmapList(): React.ReactElement {
                 {categoryName}
               </Tag>
             </div>
-          </div>
-        }
-      >
-        <div className="roadmap-card-content">
+          )}
           <div className="roadmap-card-footer">
             <div className="roadmap-card-title">{roadmap.name}</div>
             {roadmap.description && (
@@ -281,7 +295,7 @@ function RoadmapList(): React.ReactElement {
             <Select
               placeholder="Category"
               className="filter-select"
-              value={selectedCategory === 'All' ? undefined : selectedCategory}
+              value={tempSelectedCategory === 'All' ? undefined : tempSelectedCategory}
               onChange={handleCategoryChange}
               suffixIcon={<AppstoreOutlined />}
               size="large"
@@ -305,13 +319,49 @@ function RoadmapList(): React.ReactElement {
               trigger={['click']}
               placement="bottomLeft"
               overlayClassName="tags-dropdown"
-              dropdownRender={() => (
-                <RoadmapTagFilter
-                  allTags={allTags}
-                  selectedTags={selectedTags}
-                  onToggle={handleTagToggle}
-                  onClear={handleClearAllTags}
-                />
+              popupRender={() => (
+                <div className="tags-dropdown-content">
+                  <div className="tags-dropdown-header">
+                    <span className="tags-dropdown-title">Select Tags</span>
+                    {tempSelectedTags.length > 0 && (
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={handleClearAllTags}
+                        className="tags-clear-all"
+                      >
+                        Clear all
+                      </Button>
+                    )}
+                  </div>
+                  <div className="tags-section">
+                    <Space size={[8, 8]} wrap className="tags-container">
+                      {allTags.map((tag) => {
+                        const isSelected = tempSelectedTags.includes(tag)
+                        const tagColor = skillTagColors[tag] || '#8c8c8c'
+                        return (
+                          <Tag
+                            key={tag}
+                            className={`tag-item ${isSelected ? 'tag-item-selected' : ''}`}
+                            onClick={() => handleTagToggle(tag)}
+                            style={{ 
+                              cursor: 'pointer', 
+                              margin: 0,
+                              '--tag-color': tagColor
+                            } as React.CSSProperties}
+                          >
+                            {tag}
+                          </Tag>
+                        )
+                      })}
+                    </Space>
+                  </div>
+                  {tempSelectedTags.length > 0 && (
+                    <div className="tags-selected-info">
+                      <span>{tempSelectedTags.length} tag{tempSelectedTags.length > 1 ? 's' : ''} selected</span>
+                    </div>
+                  )}
+                </div>
               )}
             >
               <div className="tags-dropdown-trigger">
@@ -325,20 +375,29 @@ function RoadmapList(): React.ReactElement {
             </Dropdown>
           </Col>
           <Col xs={24} sm={24} md={8} lg={10} xl={12}>
-            <Search
-              placeholder="Search roadmaps..."
-              allowClear
-              enterButton={<SearchOutlined />}
-              size="large"
-              value={searchText}
-              onChange={handleSearchChange}
-              onSearch={handleSearch}
-              onClear={() => {
-                setSearchText('')
-                setCurrentPage(1)
-              }}
-              className="filter-search"
-            />
+            <Space.Compact style={{ width: '100%' }}>
+              <Input
+                placeholder="Search roadmaps..."
+                allowClear
+                size="large"
+                value={searchText}
+                onChange={handleSearchChange}
+                onPressEnter={(e) => handleSearch((e.target as HTMLInputElement).value)}
+                onClear={() => {
+                  setSearchText('')
+                  setCurrentPage(1)
+                }}
+                className="filter-search"
+              />
+              <Button
+                type="primary"
+                size="large"
+                icon={<SearchOutlined />}
+                onClick={() => handleSearch(searchText)}
+              >
+                Search
+              </Button>
+            </Space.Compact>
           </Col>
           <Col xs={24} sm={24} md={4} lg={4} xl={4}>
             <Button
@@ -347,10 +406,9 @@ function RoadmapList(): React.ReactElement {
               size="large"
               block
               icon={<FilterOutlined />}
-              onClick={handleClearAllTags}
-              disabled={selectedTags.length === 0}
+              onClick={handleApplyFilters}
             >
-              Clear
+              Filter
             </Button>
           </Col>
         </Row>
@@ -371,9 +429,9 @@ function RoadmapList(): React.ReactElement {
           />
         ) : filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
-            {visibleRoadmaps.map((roadmap) => (
+            {filteredRoadmaps.map((roadmap) => (
               <Col key={roadmap.id} xs={24} sm={12} md={8} lg={8} xl={8}>
-                <RoadmapCard roadmap={roadmap} onClick={handleRoadmapClick} />
+                {renderRoadmapCard(roadmap)}
               </Col>
             ))}
           </Row>
