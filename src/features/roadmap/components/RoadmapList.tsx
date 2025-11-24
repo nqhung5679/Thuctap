@@ -1,16 +1,13 @@
-// 1. React imports
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 
 // 2. Third-party libraries
 import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Spin, Alert, Pagination } from 'antd'
 import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons'
 
-// 3. Internal imports
 import type { Roadmap } from '../types'
 import { getRoadmaps } from '../services'
 import { useFormError } from '@/shared/hooks'
 
-// 4. Styles
 import './RoadmapList.css'
 
 const { Search } = Input
@@ -23,7 +20,6 @@ const { Option } = Select
 function RoadmapList(): React.ReactElement {
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
-  const [roadmaps, setRoadmaps] = useState<Roadmap[]>([])
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagDropdownOpen, setTagDropdownOpen] = useState<boolean>(false)
   const [tempSelectedCategory, setTempSelectedCategory] = useState<string>('All')
@@ -35,14 +31,7 @@ function RoadmapList(): React.ReactElement {
   const pageSize = 9
   const { handleError } = useFormError()
 
-  // Category colors mapping
-  const categoryColors: Record<string, string> = {
-    Frontend: '#1890ff',
-    Backend: '#52c41a',
-    Fullstack: '#722ed1',
-    DevOps: '#fa8c16',
-    Mobile: '#eb2f96',
-  }
+  const [roadmaps] = useState<Roadmap[]>(MOCK_ROADMAPS)
 
   // Tag colors mapping for skill tags
   const skillTagColors: Record<string, string> = {
@@ -171,7 +160,7 @@ function RoadmapList(): React.ReactElement {
   }
 
   const handleTagToggle = (tag: string): void => {
-    setTempSelectedTags((prev) => {
+    setSelectedTags((prev) => {
       if (prev.includes(tag)) {
         return prev.filter((t) => t !== tag)
       }
@@ -292,7 +281,7 @@ function RoadmapList(): React.ReactElement {
             <Select
               placeholder="Category"
               className="filter-select"
-              value={tempSelectedCategory === 'All' ? undefined : tempSelectedCategory}
+              value={selectedCategory === 'All' ? undefined : selectedCategory}
               onChange={handleCategoryChange}
               suffixIcon={<AppstoreOutlined />}
               size="large"
@@ -302,7 +291,7 @@ function RoadmapList(): React.ReactElement {
                 setSelectedCategory('All')
               }}
             >
-              {categories.filter(cat => cat !== 'All').map((cat) => (
+              {CATEGORIES.filter((cat) => cat !== 'All').map((cat) => (
                 <Option key={cat} value={cat}>
                   {cat}
                 </Option>
@@ -317,48 +306,12 @@ function RoadmapList(): React.ReactElement {
               placement="bottomLeft"
               overlayClassName="tags-dropdown"
               dropdownRender={() => (
-                <div className="tags-dropdown-content">
-                  <div className="tags-dropdown-header">
-                    <span className="tags-dropdown-title">Select Tags</span>
-                    {tempSelectedTags.length > 0 && (
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={handleClearAllTags}
-                        className="tags-clear-all"
-                      >
-                        Clear all
-                      </Button>
-                    )}
-                  </div>
-                  <div className="tags-section">
-                    <Space size={[8, 8]} wrap className="tags-container">
-                      {allTags.map((tag) => {
-                        const isSelected = tempSelectedTags.includes(tag)
-                        const tagColor = skillTagColors[tag] || '#8c8c8c'
-                        return (
-                          <Tag
-                            key={tag}
-                            className={`tag-item ${isSelected ? 'tag-item-selected' : ''}`}
-                            onClick={() => handleTagToggle(tag)}
-                            style={{ 
-                              cursor: 'pointer', 
-                              margin: 0,
-                              '--tag-color': tagColor
-                            } as React.CSSProperties}
-                          >
-                            {tag}
-                          </Tag>
-                        )
-                      })}
-                    </Space>
-                  </div>
-                  {tempSelectedTags.length > 0 && (
-                    <div className="tags-selected-info">
-                      <span>{tempSelectedTags.length} tag{tempSelectedTags.length > 1 ? 's' : ''} selected</span>
-                    </div>
-                  )}
-                </div>
+                <RoadmapTagFilter
+                  allTags={allTags}
+                  selectedTags={selectedTags}
+                  onToggle={handleTagToggle}
+                  onClear={handleClearAllTags}
+                />
               )}
             >
               <div className="tags-dropdown-trigger">
@@ -394,9 +347,10 @@ function RoadmapList(): React.ReactElement {
               size="large"
               block
               icon={<FilterOutlined />}
-              onClick={handleApplyFilters}
+              onClick={handleClearAllTags}
+              disabled={selectedTags.length === 0}
             >
-              Filter
+              Clear
             </Button>
           </Col>
         </Row>
@@ -417,9 +371,9 @@ function RoadmapList(): React.ReactElement {
           />
         ) : filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
-            {filteredRoadmaps.map((roadmap) => (
+            {visibleRoadmaps.map((roadmap) => (
               <Col key={roadmap.id} xs={24} sm={12} md={8} lg={8} xl={8}>
-                {renderRoadmapCard(roadmap)}
+                <RoadmapCard roadmap={roadmap} onClick={handleRoadmapClick} />
               </Col>
             ))}
           </Row>
