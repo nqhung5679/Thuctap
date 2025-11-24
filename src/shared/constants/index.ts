@@ -16,6 +16,19 @@ export const API_ENDPOINTS = {
     PROFILE: '/api/users/profile',
     CHANGE_PASSWORD: '/api/users/change-password',
   },
+  ROADMAP: {
+    LIST: '/api/roadmaps',
+    SEARCH: '/api/search',
+    GET_BY_ID: '/api/roadmaps/:id',
+    GET_JSON: '/api/roadmaps/:id/json',
+  },
+  TAG: {
+    LIST: '/api/tags',
+    GET_BY_ID: '/api/tags/:id',
+    CREATE: '/api/tags',
+    UPDATE: '/api/tags/:id',
+    DELETE: '/api/tags/:id',
+  },
 } as const
 
 // Route paths
@@ -29,6 +42,8 @@ export const ROUTES = {
     PROFILE: '/user/profile',
     RESOURCES: '/user/resources',
     SUPPORT: '/user/support',
+    ROADMAP_BUILDER: '/user/roadmap/:id/builder',
+    TAGS: '/user/tags',
   },
   // Legacy routes (for backward compatibility)
   DASHBOARD: '/user/dashboard',

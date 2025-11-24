@@ -2,11 +2,13 @@
 import { useState, useEffect, useMemo } from 'react'
 
 // 2. Third-party libraries
-import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown } from 'antd'
-import { SearchOutlined, FilterOutlined, CloseOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons'
+import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Spin, Alert, Pagination } from 'antd'
+import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons'
 
 // 3. Internal imports
 import type { Roadmap } from '../types'
+import { getRoadmaps } from '../services'
+import { useFormError } from '@/shared/hooks'
 
 // 4. Styles
 import './RoadmapList.css'
@@ -16,7 +18,7 @@ const { Option } = Select
 
 /**
  * RoadmapList Component
- * Trang danh sách các roadmap với search và filter
+ * Displays list of roadmaps with search and filter functionality
  */
 function RoadmapList(): React.ReactElement {
   const [searchText, setSearchText] = useState('')
@@ -26,6 +28,12 @@ function RoadmapList(): React.ReactElement {
   const [tagDropdownOpen, setTagDropdownOpen] = useState<boolean>(false)
   const [tempSelectedCategory, setTempSelectedCategory] = useState<string>('All')
   const [tempSelectedTags, setTempSelectedTags] = useState<string[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState<number>(1)
+  const [totalRecords, setTotalRecords] = useState<number>(0)
+  const pageSize = 9
+  const { handleError } = useFormError()
 
   // Category colors mapping
   const categoryColors: Record<string, string> = {
@@ -73,165 +81,93 @@ function RoadmapList(): React.ReactElement {
     YAML: '#cb171e',
   }
 
-  // Mock data - sẽ được thay thế bằng API call
+  // Load roadmaps from API service
   useEffect(() => {
-    const mockRoadmaps: Roadmap[] = [
-      {
-        id: '1',
-        title: 'JavaScript Fundamentals',
-        category: 'Frontend',
-        icon: 'react',
-        progress: 45,
-        totalItems: 20,
-        completedItems: 9,
-        color: '#f59e0b',
-        thumbnail: 'https://images.unsplash.com/photo-1627398242454-45a1465c2479?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['React', 'JavaScript', 'UI/UX'],
-      },
-      {
-        id: '2',
-        title: 'Python Programming',
-        category: 'Backend',
-        icon: 'python',
-        progress: 30,
-        totalItems: 15,
-        completedItems: 4,
-        color: '#3b82f6',
-        thumbnail: 'https://images.unsplash.com/photo-1526379095098-d400fd0bf935?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Python', 'Django', 'Flask'],
-      },
-      {
-        id: '3',
-        title: 'Node.js Development',
-        category: 'Backend',
-        icon: 'node',
-        progress: 60,
-        totalItems: 25,
-        completedItems: 15,
-        color: '#10b981',
-        thumbnail: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Node.js', 'Express', 'MongoDB'],
-      },
-      {
-        id: '4',
-        title: 'Vue.js Framework',
-        category: 'Frontend',
-        icon: 'vue',
-        progress: 20,
-        totalItems: 18,
-        completedItems: 3,
-        color: '#8b5cf6',
-        thumbnail: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Vue.js', 'Vuex', 'TypeScript'],
-      },
-      {
-        id: '5',
-        title: 'Angular Framework',
-        category: 'Frontend',
-        icon: 'angular',
-        progress: 80,
-        totalItems: 22,
-        completedItems: 17,
-        color: '#ef4444',
-        thumbnail: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Angular', 'RxJS', 'TypeScript'],
-      },
-      {
-        id: '6',
-        title: 'Java Programming',
-        category: 'Backend',
-        icon: 'java',
-        progress: 15,
-        totalItems: 16,
-        completedItems: 2,
-        color: '#f97316',
-        thumbnail: 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Java', 'Spring', 'Maven'],
-      },
-      {
-        id: '7',
-        title: 'Docker & Containers',
-        category: 'DevOps',
-        icon: 'docker',
-        progress: 55,
-        totalItems: 19,
-        completedItems: 10,
-        color: '#0ea5e9',
-        thumbnail: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Docker', 'Containers', 'CI/CD'],
-      },
-      {
-        id: '8',
-        title: 'Kubernetes',
-        category: 'DevOps',
-        icon: 'kubernetes',
-        progress: 90,
-        totalItems: 21,
-        completedItems: 19,
-        color: '#6366f1',
-        thumbnail: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['Kubernetes', 'Helm', 'YAML'],
-      },
-      {
-        id: '9',
-        title: 'AWS Cloud',
-        category: 'DevOps',
-        icon: 'aws',
-        progress: 40,
-        totalItems: 17,
-        completedItems: 6,
-        color: '#f59e0b',
-        thumbnail: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&h=200&fit=crop',
-        tags: [],
-        skillTags: ['AWS', 'EC2', 'S3'],
-      },
-    ]
-    setRoadmaps(mockRoadmaps)
-  }, [])
+    const loadRoadmaps = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const filters: any = {
+          page: currentPage,
+          per_page: pageSize,
+        }
+        if (selectedCategory !== 'All') {
+          filters.category = selectedCategory
+        }
+        if (searchText.trim()) {
+          filters.keyword = searchText.trim()
+        }
+        if (selectedTags.length > 0) {
+          filters.tag = selectedTags[0] // API chỉ support 1 tag filter
+        }
 
-  const categories = ['All', 'Frontend', 'Backend', 'Fullstack', 'DevOps', 'Mobile']
+        const response = await getRoadmaps(filters)
+        if (response.success && response.data) {
+          setRoadmaps(response.data)
+          if (response.meta?.pagination) {
+            setTotalRecords(response.meta.pagination.total_records)
+          }
+        } else {
+          setError('Failed to load roadmaps')
+        }
+      } catch (err) {
+        console.error('Error loading roadmaps:', err)
+        handleError(err, 'Failed to load roadmaps')
+        setError('Failed to load roadmaps')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadRoadmaps()
+      }, [selectedCategory, searchText, selectedTags, currentPage, handleError])
+
+  const categories = useMemo(() => {
+    return ['All', 'Frontend', 'Backend', 'Fullstack', 'DevOps', 'Mobile'].sort()
+  }, [])
   
-  // Get all unique tags from roadmaps (only skill tags)
+  // Get all unique tags from roadmaps
   const allTags = useMemo(() => {
     const tags = new Set<string>()
     roadmaps.forEach((roadmap) => {
-      roadmap.skillTags?.forEach((tag) => tags.add(tag))
+      roadmap.tags?.forEach((tag) => {
+        if (tag.name) {
+          tags.add(tag.name)
+        }
+      })
     })
     return Array.from(tags).sort()
   }, [roadmaps])
 
-  // Filter roadmaps
+  // Filter roadmaps client-side for tags (API only supports 1 tag filter, but we allow multiple)
   const filteredRoadmaps = useMemo(() => {
+    if (selectedTags.length === 0) {
+      return roadmaps
+    }
     return roadmaps.filter((roadmap) => {
-      const matchesCategory = selectedCategory === 'All' || roadmap.category === selectedCategory
-      const matchesSearch =
-        searchText.trim() === '' ||
-        roadmap.title.toLowerCase().includes(searchText.toLowerCase()) ||
-        roadmap.description?.toLowerCase().includes(searchText.toLowerCase())
-      
-      // Filter by selected tags - check if roadmap has any of the selected skill tags
-      const matchesTags = selectedTags.length === 0 || selectedTags.some((tag) => {
-        return roadmap.skillTags?.includes(tag)
+      return selectedTags.some((tag) => {
+        return roadmap.tags?.some((t) => t.name === tag)
       })
-      
-      return matchesCategory && matchesSearch && matchesTags
     })
-  }, [roadmaps, selectedCategory, searchText, selectedTags])
+  }, [roadmaps, selectedTags])
 
   const handleSearch = (value: string): void => {
     setSearchText(value)
+    setCurrentPage(1)
+  }
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    setSearchText(e.target.value)
+    if (currentPage !== 1) {
+      setCurrentPage(1)
+    }
   }
 
   const handleCategoryChange = (value: string): void => {
     setTempSelectedCategory(value)
+    if (!value || value === 'All') {
+      setSelectedCategory('All')
+    }
   }
 
   const handleTagToggle = (tag: string): void => {
@@ -245,6 +181,7 @@ function RoadmapList(): React.ReactElement {
 
   const handleClearAllTags = (): void => {
     setTempSelectedTags([])
+    setSelectedTags([])
   }
 
   const handleTagDropdownOpenChange = (open: boolean): void => {
@@ -254,28 +191,25 @@ function RoadmapList(): React.ReactElement {
   const handleApplyFilters = (): void => {
     setSelectedCategory(tempSelectedCategory)
     setSelectedTags(tempSelectedTags)
+    setCurrentPage(1)
     setTagDropdownOpen(false)
   }
 
-  const handleResetFilters = (): void => {
-    setTempSelectedCategory(selectedCategory)
-    setTempSelectedTags(selectedTags)
-  }
-
-  // Initialize temp states when component mounts
+  // Sync temp states with selected states when selected states change
   useEffect(() => {
     setTempSelectedCategory(selectedCategory)
     setTempSelectedTags(selectedTags)
-  }, [])
+  }, [selectedCategory, selectedTags])
 
-  const handleRoadmapClick = (roadmapId: string): void => {
+  const handleRoadmapClick = (roadmapId: number): void => {
     // TODO: Navigate to roadmap detail when implemented
     console.log('Navigate to roadmap:', roadmapId)
-    // navigate(`${ROUTES.USER.ROADMAP_DETAIL}/${roadmapId}`)
   }
 
+
   const renderRoadmapCard = (roadmap: Roadmap): React.ReactElement => {
-    const categoryColor = categoryColors[roadmap.category] || '#8c8c8c'
+    const categoryName = roadmap.category?.name || 'Unknown'
+    const categoryColor = categoryColors[categoryName] || '#8c8c8c'
     
     return (
       <Card
@@ -286,10 +220,10 @@ function RoadmapList(): React.ReactElement {
         bordered
         cover={
           <div className="roadmap-card-visual">
-            {roadmap.thumbnail ? (
+            {roadmap.avatar_url ? (
               <img
-                src={roadmap.thumbnail}
-                alt={roadmap.title}
+                src={roadmap.avatar_url}
+                alt={roadmap.name}
                 className="roadmap-card-image"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement
@@ -301,15 +235,19 @@ function RoadmapList(): React.ReactElement {
                 }}
               />
             ) : null}
-            <div className={`no-image-placeholder ${!roadmap.thumbnail ? 'no-image-placeholder-visible' : ''}`}>
-              <span className="no-image-text">no image</span>
+            <div className={`no-image-placeholder ${!roadmap.avatar_url ? 'no-image-placeholder-visible' : ''}`}>
+              {roadmap.icon ? (
+                <span className="roadmap-icon-placeholder">{roadmap.icon}</span>
+              ) : (
+                <span className="no-image-text">no image</span>
+              )}
             </div>
             <div className="roadmap-card-overlay">
               <Tag
                 className="roadmap-category-tag"
                 style={{ '--category-color': categoryColor } as React.CSSProperties}
               >
-                {roadmap.category}
+                {categoryName}
               </Tag>
             </div>
           </div>
@@ -317,19 +255,22 @@ function RoadmapList(): React.ReactElement {
       >
         <div className="roadmap-card-content">
           <div className="roadmap-card-footer">
-            <div className="roadmap-card-title">{roadmap.title}</div>
-            {roadmap.skillTags && roadmap.skillTags.length > 0 && (
+            <div className="roadmap-card-title">{roadmap.name}</div>
+            {roadmap.description && (
+              <div className="roadmap-card-description">{roadmap.description}</div>
+            )}
+            {roadmap.tags && roadmap.tags.length > 0 && (
               <div className="roadmap-card-skill-tags">
                 <Space size={[6, 6]} wrap>
-                  {roadmap.skillTags.map((skillTag) => {
-                    const tagColor = skillTagColors[skillTag] || '#8c8c8c'
+                  {roadmap.tags.map((tag) => {
+                    const tagColor = skillTagColors[tag.name] || '#8c8c8c'
                     return (
                       <span 
-                        key={skillTag} 
+                        key={tag.id} 
                         className="roadmap-skill-tag"
                         style={{ '--skill-tag-color': tagColor } as React.CSSProperties}
                       >
-                        {skillTag}
+                        {tag.name}
                       </span>
                     )
                   })}
@@ -356,7 +297,10 @@ function RoadmapList(): React.ReactElement {
               suffixIcon={<AppstoreOutlined />}
               size="large"
               allowClear
-              onClear={() => handleCategoryChange('All')}
+              onClear={() => {
+                setTempSelectedCategory('All')
+                setSelectedCategory('All')
+              }}
             >
               {categories.filter(cat => cat !== 'All').map((cat) => (
                 <Option key={cat} value={cat}>
@@ -434,8 +378,12 @@ function RoadmapList(): React.ReactElement {
               enterButton={<SearchOutlined />}
               size="large"
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              onChange={handleSearchChange}
               onSearch={handleSearch}
+              onClear={() => {
+                setSearchText('')
+                setCurrentPage(1)
+              }}
               className="filter-search"
             />
           </Col>
@@ -454,9 +402,20 @@ function RoadmapList(): React.ReactElement {
         </Row>
       </div>
 
-      {/* Roadmap Grid */}
       <div className="roadmap-list-content">
-        {filteredRoadmaps.length > 0 ? (
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '60px' }}>
+            <Spin size="large" />
+          </div>
+        ) : error ? (
+          <Alert
+            message="Error loading roadmaps"
+            description={error}
+            type="error"
+            showIcon
+            style={{ marginTop: '60px' }}
+          />
+        ) : filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
             {filteredRoadmaps.map((roadmap) => (
               <Col key={roadmap.id} xs={24} sm={12} md={8} lg={8} xl={8}>
@@ -471,6 +430,21 @@ function RoadmapList(): React.ReactElement {
           />
         )}
       </div>
+
+      {!loading && !error && totalRecords > 0 && (
+        <div style={{ marginTop: '32px', textAlign: 'center' }}>
+          <Pagination
+            current={currentPage}
+            total={totalRecords}
+            pageSize={pageSize}
+            showQuickJumper
+            showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} roadmaps`}
+            onChange={(page) => {
+              setCurrentPage(page)
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

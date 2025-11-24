@@ -1,0 +1,167 @@
+/**
+ * Roadmap Service
+ * API service for roadmap operations
+ */
+
+import { get } from '@/services/api'
+import { API_ENDPOINTS } from '@/shared/constants'
+import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
+import type { Roadmap, RoadmapListResponse, RoadmapFilters } from '../types'
+
+/**
+ * Map backend RoadmapResponse to frontend Roadmap format
+ */
+function mapRoadmapResponse(backendRoadmap: any): Roadmap {
+  return {
+    id: backendRoadmap.id,
+    name: backendRoadmap.name,
+    avatarUrl: backendRoadmap.avatarUrl,
+    createdAt: backendRoadmap.createdAt,
+    updatedAt: backendRoadmap.updatedAt,
+    authorName: backendRoadmap.authorName,
+    category: backendRoadmap.category,
+    tags: backendRoadmap.tags || [],
+    // Frontend convenience aliases
+    avatar_url: backendRoadmap.avatarUrl,
+    created_at: backendRoadmap.createdAt,
+    updated_at: backendRoadmap.updatedAt,
+    author: backendRoadmap.authorName,
+    icon: backendRoadmap.icon,
+    description: backendRoadmap.description,
+  }
+}
+
+/**
+ * Get list of roadmaps
+ * GET /api/roadmaps
+ * Note: Backend currently doesn't support filters, returns all roadmaps
+ */
+export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapListResponse> {
+  try {
+    // Backend API currently doesn't support query params, returns all roadmaps
+    // Filters will be handled client-side for now
+    const response = await get<ApiResponse<Roadmap[]>>(API_ENDPOINTS.ROADMAP.LIST)
+    
+    if (!response.success || !response.data) {
+      return {
+        success: false,
+        data: null,
+        error: response.error ? {
+          status: response.error.code || 500,
+          code: 'UNKNOWN_ERROR',
+          message: response.error.message || 'Failed to fetch roadmaps',
+        } : {
+          status: 500,
+          code: 'UNKNOWN_ERROR',
+          message: 'Failed to fetch roadmaps',
+        },
+        meta: null,
+      }
+    }
+
+    // Map backend response to frontend format
+    let roadmaps = response.data.map(mapRoadmapResponse)
+
+    // Client-side filtering (since backend doesn't support filters yet)
+    if (filters?.keyword) {
+      const keyword = filters.keyword.toLowerCase()
+      roadmaps = roadmaps.filter((roadmap) =>
+        roadmap.name.toLowerCase().includes(keyword) ||
+        roadmap.category?.name?.toLowerCase().includes(keyword) ||
+        roadmap.tags?.some((tag) => tag.name.toLowerCase().includes(keyword))
+      )
+    }
+
+    if (filters?.category) {
+      roadmaps = roadmaps.filter((roadmap) =>
+        roadmap.category?.name?.toLowerCase() === filters.category?.toLowerCase()
+      )
+    }
+
+    if (filters?.tag) {
+      roadmaps = roadmaps.filter((roadmap) =>
+        roadmap.tags?.some((tag) => tag.name.toLowerCase() === filters.tag?.toLowerCase())
+      )
+    }
+
+    // Client-side pagination
+    const totalRecords = roadmaps.length
+    const page = filters?.page || 1
+    const perPage = filters?.per_page || 10
+    const startIndex = (page - 1) * perPage
+    const endIndex = startIndex + perPage
+    const paginated = roadmaps.slice(startIndex, endIndex)
+
+    return {
+      success: true,
+      data: paginated,
+      error: null,
+      meta: {
+        pagination: {
+          total_records: totalRecords,
+          items_count: paginated.length,
+          per_page: perPage,
+          current_page: page,
+          total_pages: Math.ceil(totalRecords / perPage),
+        },
+      },
+    }
+  } catch (error) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        status: (error as any)?.status || 500,
+        code: 'UNKNOWN_ERROR',
+        message: (error as any)?.message || 'Failed to fetch roadmaps',
+      },
+      meta: null,
+    }
+  }
+}
+
+/**
+ * Search roadmaps by keyword
+ * GET /api/search?keyword=...
+ */
+export async function searchRoadmaps(keyword: string, page?: number, perPage?: number): Promise<RoadmapListResponse> {
+  const params = new URLSearchParams()
+  params.append('keyword', keyword)
+  
+  if (page) {
+    params.append('page', page.toString())
+  }
+  if (perPage) {
+    params.append('per_page', perPage.toString())
+  }
+
+  const url = `${API_ENDPOINTS.ROADMAP.SEARCH}?${params.toString()}`
+  const response = await get<RoadmapListResponse>(url)
+  return response
+}
+
+/**
+ * Get roadmap by ID
+ * GET /api/roadmaps/:id
+ */
+export async function getRoadmapById(id: number): Promise<Roadmap> {
+  const url = API_ENDPOINTS.ROADMAP.GET_BY_ID.replace(':id', id.toString())
+  const response = await get<ApiResponse<Roadmap>>(url)
+  
+  if (!response.success || !response.data) {
+    throw new Error(response.error?.message || 'Roadmap not found')
+  }
+  
+  return response.data
+}
+
+/**
+ * Get roadmap JSON data for builder
+ * GET /api/roadmaps/:id/json
+ */
+export async function getRoadmapJson(id: number): Promise<any> {
+  const url = API_ENDPOINTS.ROADMAP.GET_JSON.replace(':id', id.toString())
+  const response = await get<any>(url)
+  return unwrapApiResponse(response)
+}
+

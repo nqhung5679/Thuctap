@@ -11,6 +11,8 @@ import { Dashboard } from '@/features/dashboard'
 import { Profile } from '@/features/profile'
 import { Resources } from '@/features/resources'
 import { Support } from '@/features/support'
+import { RoadmapBuilderPage } from '@/features/roadmap'
+import { TagList } from '@/features/tag'
 
 // 4. Internal imports - Components
 import { ProtectedRoute, UserLayout } from '@/shared/components'
@@ -89,6 +91,26 @@ export default function App(): React.ReactElement {
             <ProtectedRoute>
               <UserLayout>
                 <Support />
+              </UserLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.USER.ROADMAP_BUILDER}
+          element={
+            <ProtectedRoute>
+              <UserLayout>
+                <RoadmapBuilderPage />
+              </UserLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.USER.TAGS}
+          element={
+            <ProtectedRoute>
+              <UserLayout>
+                <TagList />
               </UserLayout>
             </ProtectedRoute>
           }
