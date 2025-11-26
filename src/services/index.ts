@@ -1,7 +1,3 @@
-/**
- * Services exports
- */
-
 export * from './api'
 
 // Example service exports:

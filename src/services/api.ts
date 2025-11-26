@@ -1,7 +1,3 @@
-/**
- * Base API service (TypeScript)
- */
-
 import { API_ENDPOINTS, STORAGE_KEYS, HTTP_STATUS } from '../shared/constants'
 import { getStorageItem, removeStorageItem } from '../shared/utils'
 import { parseJSON, isSuccessResponse, handleApiError, joinURL } from '../shared/utils/http'
@@ -37,20 +33,50 @@ export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOpti
     init.body = typeof body === 'string' ? body : JSON.stringify(body)
   }
 
-  const response = await fetch(url, init)
+  try {
+    const response = await fetch(url, init)
 
-  if (isSuccessResponse(response)) {
-    if (response.status === HTTP_STATUS.NO_CONTENT) return null as T
-    return (await parseJSON<T>(response)) as T
+    // 1. Xử lý trường hợp thành công
+    if (isSuccessResponse(response)) {
+      if (response.status === HTTP_STATUS.NO_CONTENT) return null as T
+      return (await parseJSON<T>(response)) as T
+    }
+
+    // 2. Xử lý trường hợp lỗi (4xx, 5xx)
+    
+    // Xử lý Logout nếu 401
+    if (response.status === HTTP_STATUS.UNAUTHORIZED && !skipAuth) {
+      removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+      removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+      removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+    }
+
+    // --- FIX QUAN TRỌNG ---
+    // Cố gắng đọc JSON body từ response lỗi để lấy message chi tiết từ Backend
+    let errorData = null
+    try {
+      errorData = await response.json()
+    } catch {
+      // Nếu không phải JSON (ví dụ HTML error 500), bỏ qua
+    }
+
+    // Tạo object lỗi có cấu trúc giống Axios để RegisterForm dễ đọc
+    // Cấu trúc: err.response.data
+    const error: any = new Error(`HTTP ${response.status}`)
+    error.response = {
+      status: response.status,
+      statusText: response.statusText,
+      data: errorData, // Chứa { error: { message: "error.user.email_taken" } }
+    }
+    
+    throw error
+    // --- HẾT PHẦN FIX ---
+
+  } catch (error) {
+    // Nếu lỗi là do network failure (không connect được server)
+    // hoặc lỗi do ta vừa ném ra ở trên, throw tiếp ra ngoài
+    throw error
   }
-
-  if (response.status === HTTP_STATUS.UNAUTHORIZED && !skipAuth) {
-    removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-    removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-    removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
-  }
-
-  throw await handleApiError(response)
 }
 
 export const get = async <T = unknown>(endpoint: string, params?: Record<string, string | number | boolean | undefined | null>): Promise<T> => {

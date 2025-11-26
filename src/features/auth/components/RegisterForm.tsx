@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Form, Input, Button, Card, Typography, message, Space, Checkbox } from 'antd'
+import { Form, Input, Button, Card, Typography, message, Space, Checkbox, Alert } from 'antd'
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { register, AuthResponse } from '../services/authService'
@@ -28,10 +28,13 @@ type RegisterFields = {
 function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
   const [form] = Form.useForm<RegisterFields>()
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string>('')
   const navigate = useNavigate()
 
   const handleSubmit = async (values: RegisterFields) => {
     setLoading(true)
+    setError('')
+    
     try {
       const res = await register({
         email: values.email,
@@ -41,12 +44,31 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
       })
       message.success('Account created successfully')
       onSuccess?.(res)
-      
-      // Redirect to dashboard after successful registration
+
       navigate(ROUTES.USER.DASHBOARD, { replace: true })
-    } catch (err) {
-      const errorMessage = getErrorMessage(err, 'Sign up failed')
-      message.error(errorMessage)
+    } catch (err: any) {
+      console.log('Full Error Object:', err);
+
+      const status = err.response?.status;
+      const rawMessage = err?.error?.message || err?.message || '';
+
+      console.log('Raw Message:', rawMessage);
+
+      const isDuplicateEmail = 
+        status === 409 || 
+        rawMessage.includes('email_taken') || 
+        rawMessage.includes('HTTP 400') || 
+        /exist|duplicate/i.test(rawMessage);
+
+      if (isDuplicateEmail) {
+        setError('Email address already registered');
+      } else {
+        const displayMessage = (rawMessage && !rawMessage.includes('HTTP')) 
+          ? rawMessage 
+          : getErrorMessage(err, 'Sign up failed. Please try again.');
+        setError(displayMessage);
+      }
+
       onError?.(err)
     } finally {
       setLoading(false)
@@ -61,6 +83,17 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Text type="secondary">Create a new account to get started</Text>
         </div>
 
+        {/* Alert Banner hiển thị lỗi - Đã bỏ dấu 'x' (closable) */}
+        {error && (
+          <Alert
+            message={error}
+            type="error"
+            showIcon
+            className="register-error-alert"
+            style={{ marginBottom: '10px' }}
+          />
+        )}
+
         <Form
           form={form}
           name="register"
@@ -68,6 +101,8 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           layout="vertical"
           size="large"
           autoComplete="off"
+          // Tự động xóa lỗi khi người dùng bắt đầu nhập lại
+          onValuesChange={() => { if(error) setError('') }}
         >
           <Form.Item
             name="firstName"
@@ -147,12 +182,10 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
                   const password = getFieldValue('password') as string
                   const passwordErrors = getFieldError('password')
 
-                  // If password field has errors, confirm password should also be invalid
                   if (passwordErrors && passwordErrors.length > 0) {
                     return Promise.reject(new Error('Password must be valid first!'))
                   }
 
-                  // Check if password meets all requirements
                   if (password) {
                     const minLength = password.length >= VALIDATION_LIMITS.PASSWORD_MIN_LENGTH_REGISTER
                     const hasPattern = PASSWORD_PATTERN.test(password)
@@ -162,7 +195,6 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
                     }
                   }
 
-                  // Check if passwords match
                   if (!value || password === value) {
                     return Promise.resolve()
                   }
@@ -225,4 +257,3 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
 }
 
 export default RegisterForm
-
