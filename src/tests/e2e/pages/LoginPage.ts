@@ -30,6 +30,9 @@ export class LoginPage extends BasePage {
     this.errorMessage = page.getByRole('alert');
     this.pageTitle = page.getByRole('heading', { name: /login|sign in/i });
     this.rememberMeCheckbox = page.getByRole('checkbox', { name: /remember me/i });
+    this.errorMessage = page.getByRole('alert')
+      .or(page.getByText('Please enter your email!'))
+      .or(page.getByText('Please enter your password!')); // Thêm luôn cho password phòng hờ
   }
   /**
    * Navigate to the login page
