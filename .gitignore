@@ -28,3 +28,13 @@ dist-ssr
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Testing artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Bỏ qua các file cấu hình Docker
+Dockerfile
+docker-compose.yml

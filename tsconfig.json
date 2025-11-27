@@ -32,7 +32,7 @@
       "@/app/*": ["./src/app/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "tests/e2e/utils", "tests/e2e/pages", "src/tests/e2e/specs"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
 

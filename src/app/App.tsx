@@ -1,6 +1,6 @@
 // 1. React imports
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 // 2. Third-party libraries
 // (Không có third-party imports)
@@ -15,7 +15,7 @@ import { RoadmapBuilderPage } from '@/features/roadmap'
 import { TagList } from '@/features/tag'
 
 // 4. Internal imports - Components
-import { ProtectedRoute, UserLayout } from '@/shared/components'
+import { ProtectedRoute, UserLayout, AuthRedirect } from '@/shared/components'
 
 // 5. Internal imports - Constants
 import { ROUTES, STORAGE_KEYS } from '@/shared/constants'
@@ -117,8 +117,8 @@ export default function App(): React.ReactElement {
         />
 
         {/* Default redirects */}
-        <Route path={ROUTES.HOME} element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
-        <Route path="*" element={<Navigate to={ROUTES.USER.DASHBOARD} replace />} />
+        <Route path={ROUTES.HOME} element={<AuthRedirect />} />
+        <Route path="*" element={<AuthRedirect />} />
       </Routes>
     </BrowserRouter>
   )

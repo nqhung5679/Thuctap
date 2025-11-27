@@ -39,7 +39,6 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
       message.success('Signed in successfully')
       onSuccess?.(res)
       
-      // Redirect to dashboard or previous location
       const from = (location.state as { from?: { pathname: string } })?.from?.pathname
       navigate(from || ROUTES.USER.DASHBOARD, { replace: true })
     } catch (err) {
@@ -72,6 +71,7 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
             message={loginError}
             showIcon
             className="login-form-error-alert"
+            style={{ marginBottom: '10px' }}
           />
         )}
 
@@ -82,6 +82,9 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
           layout="vertical"
           size="large"
           autoComplete="off"
+          onValuesChange={() => {
+            if (loginError) setLoginError(null);
+          }}
         >
           <Form.Item<LoginFields>
             name="email"
@@ -168,4 +171,3 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
 }
 
 export default LoginForm
-

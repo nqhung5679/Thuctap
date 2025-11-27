@@ -1,16 +1,24 @@
-version: '3.8'
-
 services:
   frontend:
+    # 1. Tự động build từ file "Dockerfile" hiện tại
+    build: .
+    
     image: roadmap-frontend:latest
     container_name: roadmap-frontend-app
+    
+    # 2. Ánh xạ cổng
     ports:
       - '${VITE_PORT:-5173}:5173'
+      
     environment:
-      # URL API backend mà FE sẽ gọi (lấy từ .env.dev)
+      # 3. URL API backend (dùng localhost vì chạy trên browser)
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8386}
       VITE_API_URL: ${VITE_API_URL}
+      
     networks:
       - roadmap-network
+      
+    # 4. Cấu hình Watch mode để hot-reload code khi sửa
     develop:
       watch:
         - action: sync
@@ -24,4 +32,5 @@ services:
 networks:
   roadmap-network:
     external: true
-    name: ${NETWORK_NAME}
+    # 5. Tên Network khớp với Backend
+    name: ${NETWORK_NAME:-roadmap_network_dev}

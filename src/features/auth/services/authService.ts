@@ -99,7 +99,6 @@ export const logout = (): Promise<void> => {
         console.error('Logout API error:', error)
       })
       .then(() => {
-        // Đảm bảo promise trả về void
       })
       .finally(() => {
         cleanup()
