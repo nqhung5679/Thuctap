@@ -191,7 +191,7 @@ test.describe('Login Feature', () => {
   });
 
   test.describe('Security', () => {
-    test('should not expose password in page source', async ({ page }) => {
+    test('should not expose password in page source', async () => {
       const password = 'SecurePassword123!';
       await loginPage.fillPassword(password);
 
