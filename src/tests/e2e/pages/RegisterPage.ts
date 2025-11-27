@@ -1,15 +1,9 @@
 import { Page, Locator, expect } from '@playwright/test';
 import { BasePage } from './BasePage';
 
-/**
- * Register Page Object
- * Represents the registration page and provides methods to interact with it
- */
 export class RegisterPage extends BasePage {
-  // Page URL
   private readonly path = '/register';
 
-  // Locators using user-facing selectors
   private readonly firstNameInput: Locator;
   private readonly lastNameInput: Locator;
   private readonly emailInput: Locator;
@@ -32,32 +26,25 @@ export class RegisterPage extends BasePage {
     this.confirmPasswordInput = page.getByLabel(/confirm password|password confirmation/i);
     this.registerButton = page.getByRole('button', { name: /register|sign up|create account/i });
     this.loginLink = page.getByRole('link', { name: /login|sign in/i });
-    
-    // Locator bao quát các loại lỗi (Text đỏ dưới input, Toast, Alert)
-    this.errorMessage = page.locator([
-      '.ant-form-item-explain-error', 
-      '.ant-message-notice',          
-      '.ant-notification-notice',     
-      '.ant-alert',                   
-      '[role="alert"]'                
-    ].join(',')).first();
-
+    this.errorMessage = page
+      .locator([
+        '.ant-form-item-explain-error',
+        '.ant-message-notice',
+        '.ant-notification-notice',
+        '.ant-alert',
+        '[role="alert"]',
+      ].join(','))
+      .first();
     this.successMessage = page.locator('[role="status"]').or(page.getByText(/success|registered/i));
     this.pageTitle = page.getByRole('heading', { name: /register|sign up|create account/i });
     this.termsCheckbox = page.getByRole('checkbox', { name: /terms|agree/i });
   }
 
-  /**
-   * Navigate to the registration page
-   */
   async navigate(): Promise<void> {
     await this.goto(this.path);
     await this.verifyPageLoad();
   }
 
-  /**
-   * Verify that the registration page has loaded correctly
-   */
   async verifyPageLoad(): Promise<void> {
     await expect(this.firstNameInput).toBeVisible();
     await expect(this.lastNameInput).toBeVisible();
@@ -66,9 +53,6 @@ export class RegisterPage extends BasePage {
     await expect(this.registerButton).toBeVisible();
   }
 
-  /**
-   * Fill input fields
-   */
   async fillFirstName(firstName: string): Promise<void> {
     await this.fill(this.firstNameInput, firstName);
   }
@@ -89,9 +73,6 @@ export class RegisterPage extends BasePage {
     await this.fill(this.confirmPasswordInput, password);
   }
 
-  /**
-   * Actions
-   */
   async clickRegisterButton(): Promise<void> {
     await this.click(this.registerButton);
   }
@@ -103,16 +84,13 @@ export class RegisterPage extends BasePage {
     }
   }
 
-  /**
-   * Register helper method
-   */
   async register(userData: {
-    firstName: string; 
+    firstName: string;
     lastName: string;
     email: string;
     password: string;
     confirmPassword?: string;
-    acceptTerms?: boolean;  
+    acceptTerms?: boolean;
   }): Promise<void> {
     await this.fillFirstName(userData.firstName);
     await this.fillLastName(userData.lastName);
@@ -140,9 +118,6 @@ export class RegisterPage extends BasePage {
     await this.click(this.loginLink);
   }
 
-  /**
-   * Validations & Checks
-   */
   async getErrorMessage(): Promise<string> {
     try {
       await this.errorMessage.waitFor({ state: 'visible', timeout: 5000 });
@@ -186,7 +161,6 @@ export class RegisterPage extends BasePage {
     await this.page.waitForURL(/\/(login|user\/dashboard)/, { timeout });
   }
 
-  // Field Validations
   async verifyEmailValidationError(): Promise<void> {
     await expect(this.emailInput).toHaveAttribute('aria-invalid', 'true');
   }
@@ -198,7 +172,7 @@ export class RegisterPage extends BasePage {
   async verifyFirstNameValidationError(): Promise<void> {
     await expect(this.firstNameInput).toHaveAttribute('aria-invalid', 'true');
   }
-  
+
   async verifyLastNameValidationError(): Promise<void> {
     await expect(this.lastNameInput).toHaveAttribute('aria-invalid', 'true');
   }
@@ -215,7 +189,6 @@ export class RegisterPage extends BasePage {
     await this.confirmPasswordInput.clear();
   }
 
-  // Submit using Enter key
   async submitByEnter(): Promise<void> {
     await this.confirmPasswordInput.focus();
     await this.page.keyboard.press('Enter');

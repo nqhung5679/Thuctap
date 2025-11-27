@@ -120,21 +120,7 @@ function Profile(): React.ReactElement {
           <Descriptions.Item label="First Name">{user.firstName || '-'}</Descriptions.Item>
           <Descriptions.Item label="Last Name">{user.lastName || '-'}</Descriptions.Item>
           <Descriptions.Item label="Bio">{user.bio || '-'}</Descriptions.Item>
-
-          {user.roleNames && user.roleNames.length > 0 ? (
-            <Descriptions.Item label="Roles">{user.roleNames.join(', ')}</Descriptions.Item>
-          ) : null}
-
-          <Descriptions.Item label="Status">
-            <Text type={user.active ? 'success' : 'danger'}>{user.active ? 'Active' : 'Inactive'}</Text>
-          </Descriptions.Item>
         </Descriptions>
-
-        <div className="profile-actions">
-          <Button icon={<ReloadOutlined />} onClick={() => loadProfile()}>
-            Refresh Profile
-          </Button>
-        </div>
       </div>
     )
   }
