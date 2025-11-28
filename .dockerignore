@@ -61,3 +61,8 @@ docker-compose*.yml
 *.log
 .tmp
 .tmp*
+
+node_modules
+dist
+build
+.git

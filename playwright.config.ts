@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { defineConfig, devices } from '@playwright/test';
 
 /**
@@ -6,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './src/tests/e2e',
+  
+  // Only match .spec.ts files in e2e directory, exclude unit tests
+  testMatch: /.*\.spec\.ts$/,
 
   // Maximum time one test can run for
   timeout: 30 * 1000,

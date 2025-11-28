@@ -3,34 +3,21 @@ import { RegisterPage, LoginPage } from '../pages';
 import { createTestUser, generateUniqueEmail, generatePassword, VALIDATION_DATA } from '../utils/test-data';
 import { clearLocalStorage } from '../utils/storage-helper';
 
-/**
- * User Registration Feature Test Suite
- * Tests all aspects of user registration functionality
- */
-
 test.describe('User Registration Feature', () => {
   let registerPage: RegisterPage;
   let loginPage: LoginPage;
 
   test.beforeEach(async ({ page }) => {
-    // Initialize page objects
     registerPage = new RegisterPage(page);
     loginPage = new LoginPage(page);
-
-    // Clear authentication state before each test
     await clearLocalStorage(page);
-
-    // Navigate to registration page
     await registerPage.navigate();
   });
 
   test.describe('Registration Page Load', () => {
     test('should display registration page with all required elements', async () => {
-      // Verify page title
       const pageTitle = await registerPage.getPageTitle();
       expect(pageTitle).toMatch(/register|sign up|create account/i);
-
-      // Verify registration form is loaded
       await registerPage.verifyPageLoad();
     });
 
@@ -55,23 +42,15 @@ test.describe('User Registration Feature', () => {
 
   test.describe('Successful Registration', () => {
     test('should register successfully with valid data', async () => {
-      // Arrange: Create unique test user data
       const testUser = createTestUser();
-      
-      // FIX: Use valid names without numbers to pass validation
-      const firstName = 'Test';
-      const lastName = 'User';
 
-      // Act: Perform registration with First/Last Name
       await registerPage.register({
-        firstName: firstName,
-        lastName: lastName,
+        firstName: 'Test',
+        lastName: 'User',
         email: testUser.email,
         password: testUser.password,
       });
 
-      // Assert: Verify successful registration
-      // Should redirect to login page or dashboard
       await registerPage.waitForSuccessfulRegistration();
 
       const currentUrl = await registerPage.getCurrentUrl();
@@ -79,7 +58,6 @@ test.describe('User Registration Feature', () => {
     });
 
     test('should register with minimum required fields', async () => {
-      // Minimum fields now include First Name and Last Name based on UI snapshot
       const email = generateUniqueEmail();
       const password = generatePassword();
 
@@ -94,7 +72,6 @@ test.describe('User Registration Feature', () => {
     });
 
     test('should register with data isolation (unique emails)', async () => {
-      // First user
       const user1 = createTestUser();
       await registerPage.register({
         firstName: 'User',
@@ -102,13 +79,10 @@ test.describe('User Registration Feature', () => {
         email: user1.email,
         password: user1.password,
       });
-
       await registerPage.waitForSuccessfulRegistration();
 
-      // Navigate back to register for second user
       await registerPage.navigate();
 
-      // Second user with different email
       const user2 = createTestUser();
       await registerPage.register({
         firstName: 'User',
@@ -116,10 +90,7 @@ test.describe('User Registration Feature', () => {
         email: user2.email,
         password: user2.password,
       });
-
       await registerPage.waitForSuccessfulRegistration();
-
-      // Both registrations should succeed
     });
 
     test('should show success message after registration', async () => {
@@ -132,7 +103,6 @@ test.describe('User Registration Feature', () => {
         password: testUser.password,
       });
 
-      // Check for success message or redirect
       try {
         const hasSuccess = await registerPage.hasSuccess();
         if (hasSuccess) {
@@ -140,7 +110,6 @@ test.describe('User Registration Feature', () => {
           expect(successMessage).toMatch(/success|registered|created/i);
         }
       } catch {
-        // Might redirect immediately without showing message
         await registerPage.waitForSuccessfulRegistration();
       }
     });
@@ -165,26 +134,22 @@ test.describe('User Registration Feature', () => {
     test('should show error when email already exists', async () => {
       const testUser = createTestUser();
 
-      // First registration
       await registerPage.register({
         firstName: 'Existing',
         lastName: 'User',
         email: testUser.email,
         password: testUser.password,
       });
-
       await registerPage.waitForSuccessfulRegistration();
 
-      // Try to register again with same email
       await registerPage.navigate();
       await registerPage.register({
         firstName: 'Dupe',
         lastName: 'User',
-        email: testUser.email, // Same email
-        password: generatePassword(), // Different password
+        email: testUser.email,
+        password: generatePassword(),
       });
 
-      // Should show error
       await registerPage.waitForError();
       const errorMessage = await registerPage.getErrorMessage();
       expect(errorMessage).toMatch(/already exists|already taken|already registered/i);
@@ -224,7 +189,6 @@ test.describe('User Registration Feature', () => {
       await registerPage.fillConfirmPassword('DifferentPassword456!');
       await registerPage.clickRegisterButton();
 
-      // Should show password mismatch error
       await registerPage.waitForError();
       await registerPage.verifyPasswordMismatchError();
     });
@@ -234,11 +198,9 @@ test.describe('User Registration Feature', () => {
 
       const hasError = await registerPage.hasError();
       expect(hasError).toBe(true);
-      
-      // Optional: Check specific validations
+
       await registerPage.verifyEmailValidationError();
       await registerPage.verifyPasswordValidationError();
-      // Ensure First/Last name also show errors
       await registerPage.verifyFirstNameValidationError();
       await registerPage.verifyLastNameValidationError();
     });
@@ -271,7 +233,6 @@ test.describe('User Registration Feature', () => {
         await registerPage.navigate();
         await registerPage.fillEmail(email);
         await registerPage.fillPassword(generatePassword());
-        // Fill other required fields to enable button if necessary
         await registerPage.fillFirstName('Valid');
         await registerPage.fillLastName('Format');
 
@@ -297,13 +258,11 @@ test.describe('User Registration Feature', () => {
     }
 
     test('should require minimum password length', async () => {
-      const shortPassword = 'Ab1!'; // Too short
-
       await registerPage.register({
         firstName: 'Short',
         lastName: 'Pass',
         email: generateUniqueEmail(),
-        password: shortPassword,
+        password: 'Ab1!',
       });
 
       const hasError = await registerPage.hasError();
@@ -322,7 +281,6 @@ test.describe('User Registration Feature', () => {
         password: testUser.password,
       });
 
-      // Should not show error for special characters
       await registerPage.waitForSuccessfulRegistration();
     });
 
@@ -334,9 +292,8 @@ test.describe('User Registration Feature', () => {
       await registerPage.fillLastName('Match');
       await registerPage.fillEmail(email);
       await registerPage.fillPassword(password);
-      await registerPage.fillConfirmPassword(password); // Matching
+      await registerPage.fillConfirmPassword(password);
 
-      // FIX: Check validation state instead of successful registration
       const isEnabled = await registerPage.isRegisterButtonEnabled();
       expect(isEnabled).toBe(true);
 
@@ -354,11 +311,9 @@ test.describe('User Registration Feature', () => {
       await registerPage.fillEmail(testUser.email);
       await registerPage.fillPassword(testUser.password);
       await registerPage.fillConfirmPassword(testUser.password);
-
       await registerPage.acceptTerms();
-
       await registerPage.submitByEnter();
-      
+
       await registerPage.waitForSuccessfulRegistration();
     });
 
@@ -368,22 +323,18 @@ test.describe('User Registration Feature', () => {
       await registerPage.fillEmail('test@example.com');
       await registerPage.fillPassword('password123');
       await registerPage.fillConfirmPassword('password123');
-
       await registerPage.clearForm();
     });
 
     test('should allow re-registration after failed attempt', async () => {
-      // First attempt with invalid data
       await registerPage.register({
         firstName: 'Retry',
         lastName: 'User',
         email: 'invalid-email',
         password: '123',
       });
-
       await registerPage.waitForError();
 
-      // Clear and try again with valid data
       await registerPage.clearForm();
 
       const validUser = createTestUser();
@@ -393,7 +344,6 @@ test.describe('User Registration Feature', () => {
         email: validUser.email,
         password: validUser.password,
       });
-
       await registerPage.waitForSuccessfulRegistration();
     });
   });
@@ -434,27 +384,21 @@ test.describe('User Registration Feature', () => {
     });
 
     test('should handle SQL injection attempts safely', async () => {
-      const sqlInjection = "admin'--";
       const email = generateUniqueEmail();
 
       await registerPage.register({
         firstName: 'SQL',
         lastName: 'Injection',
         email,
-        password: sqlInjection,
+        password: "admin'--",
       });
     });
 
     test('should handle XSS attempts safely', async () => {
-      const xssAttempt = '<script>alert("xss")</script>';
-
       await registerPage.fillEmail(generateUniqueEmail());
       await registerPage.fillPassword('ValidPassword123!');
-
-      // Try XSS in First Name
-      await registerPage.fillFirstName(xssAttempt);
+      await registerPage.fillFirstName('<script>alert("xss")</script>');
       await registerPage.fillLastName('Test');
-
       await registerPage.clickRegisterButton();
     });
   });
@@ -464,12 +408,10 @@ test.describe('User Registration Feature', () => {
       const user1 = createTestUser();
       const user2 = createTestUser();
 
-      // Emails should be different
       expect(user1.email).not.toBe(user2.email);
     });
 
     test('should support parallel test execution with unique data', async () => {
-      // Each test gets unique data
       const testUser = createTestUser();
 
       await registerPage.register({
