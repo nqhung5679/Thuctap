@@ -1,8 +1,8 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
 
 // 2. Third-party libraries
-import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Spin, Alert, Pagination } from 'antd'
-import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined } from '@ant-design/icons'
+import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Alert, Pagination, Skeleton } from 'antd'
+import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons'
 
 import type { Roadmap } from '../types'
 import { getRoadmaps } from '../services'
@@ -80,55 +80,52 @@ function RoadmapList(): React.ReactElement {
   }
 
   // Load roadmaps from API service
-  useEffect(() => {
-    const loadRoadmaps = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const filters: any = {
-          page: currentPage,
-          per_page: pageSize,
-        }
-        if (selectedCategory !== 'All') {
-          filters.category = selectedCategory
-        }
-        if (searchText.trim()) {
-          filters.keyword = searchText.trim()
-        }
-        if (selectedTags.length > 0) {
-          filters.tag = selectedTags[0] // API chỉ support 1 tag filter
-        }
-
-        const response = await getRoadmaps(filters)
-        if (response.success && response.data) {
-          setRoadmaps(response.data)
-          if (response.meta?.pagination) {
-            setTotalRecords(response.meta.pagination.total_records)
-          }
-        } else {
-          const errorMessage = response.error?.status === 401 
-            ? 'Please log in to view roadmaps' 
-            : response.error?.message || 'Failed to load roadmaps'
-          setError(errorMessage)
-        }
-      } catch (err: any) {
-        console.error('Error loading roadmaps:', err)
-        const errorMessage = err?.status === 401 || err?.response?.status === 401
-          ? 'Please log in to view roadmaps'
-          : err?.message || 'Failed to load roadmaps'
-        handleError(err, errorMessage)
-        setError(errorMessage)
-      } finally {
-        setLoading(false)
+  const loadRoadmaps = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const filters: any = {
+        page: currentPage,
+        per_page: pageSize,
       }
+      if (selectedCategory !== 'All') {
+        filters.category = selectedCategory
+      }
+      if (searchText.trim()) {
+        filters.keyword = searchText.trim()
+      }
+      if (selectedTags.length > 0) {
+        filters.tag = selectedTags[0] // API chỉ support 1 tag filter
+      }
+
+      const response = await getRoadmaps(filters)
+      if (response.success && response.data) {
+        setRoadmaps(response.data)
+        if (response.meta?.pagination) {
+          setTotalRecords(response.meta.pagination.total_records)
+        }
+      } else {
+        const errorMessage = response.error?.status === 401 
+          ? 'Please log in to view roadmaps' 
+          : response.error?.message || 'Failed to load roadmaps'
+        setError(errorMessage)
+      }
+    } catch (err: any) {
+      console.error('Error loading roadmaps:', err)
+      const errorMessage = err?.status === 401 || err?.response?.status === 401
+        ? 'Please log in to view roadmaps'
+        : err?.message || 'Failed to load roadmaps'
+      handleError(err, errorMessage)
+      setError(errorMessage)
+    } finally {
+      setLoading(false)
     }
+  }, [selectedCategory, searchText, selectedTags, currentPage, handleError, pageSize])
 
+  useEffect(() => {
     loadRoadmaps()
-      }, [selectedCategory, searchText, selectedTags, currentPage, handleError])
+  }, [loadRoadmaps])
 
-  const categories = useMemo(() => {
-    return ['All', 'Frontend', 'Backend', 'Fullstack', 'DevOps', 'Mobile'].sort()
-  }, [])
   
   // Get all unique tags from roadmaps
   const allTags = useMemo(() => {
@@ -210,6 +207,70 @@ function RoadmapList(): React.ReactElement {
     console.log('Navigate to roadmap:', roadmapId)
   }
 
+  const handleRetry = (): void => {
+    loadRoadmaps()
+  }
+
+  const handleClearFilters = (): void => {
+    setSearchText('')
+    setSelectedCategory('All')
+    setSelectedTags([])
+    setTempSelectedCategory('All')
+    setTempSelectedTags([])
+    setCurrentPage(1)
+  }
+
+  // Check if any filters are active
+  const hasActiveFilters = useMemo(() => {
+    return searchText.trim() !== '' || selectedCategory !== 'All' || selectedTags.length > 0
+  }, [searchText, selectedCategory, selectedTags])
+
+  // Render skeleton loading cards
+  const renderSkeletonCards = (): React.ReactElement => {
+    return (
+      <Row gutter={[24, 24]}>
+        {Array.from({ length: pageSize }).map((_, index) => (
+          <Col key={`skeleton-${index}`} xs={24} sm={12} md={8} lg={8} xl={8}>
+            <Card className="roadmap-card roadmap-card-skeleton">
+              {/* Skeleton for cover image */}
+              <div className="skeleton-cover">
+                <Skeleton.Image 
+                  active 
+                  className="skeleton-avatar"
+                />
+                {/* Skeleton for category tag overlay */}
+                <div className="skeleton-category-tag">
+                  <Skeleton.Button active size="small" className="skeleton-category-tag-button" />
+                </div>
+              </div>
+              {/* Skeleton for card content */}
+              <div className="skeleton-card-content">
+                <Skeleton
+                  active
+                  loading={true}
+                  title={{
+                    width: '70%',
+                    className: 'skeleton-title'
+                  }}
+                  paragraph={{
+                    rows: 2,
+                    width: ['100%', '80%'],
+                    className: 'skeleton-paragraph'
+                  }}
+                >
+                  <div className="skeleton-tags">
+                    <Skeleton.Button active size="small" className="skeleton-tag" />
+                    <Skeleton.Button active size="small" className="skeleton-tag" />
+                    <Skeleton.Button active size="small" className="skeleton-tag" />
+                  </div>
+                </Skeleton>
+              </div>
+            </Card>
+          </Col>
+        ))}
+      </Row>
+    )
+  }
 
   const renderRoadmapCard = (roadmap: Roadmap): React.ReactElement => {
     const categoryName = roadmap.category?.name || 'Unknown'
@@ -300,6 +361,7 @@ function RoadmapList(): React.ReactElement {
               suffixIcon={<AppstoreOutlined />}
               size="large"
               allowClear
+              disabled={loading}
               onClear={() => {
                 setTempSelectedCategory('All')
                 setSelectedCategory('All')
@@ -319,6 +381,7 @@ function RoadmapList(): React.ReactElement {
               trigger={['click']}
               placement="bottomLeft"
               overlayClassName="tags-dropdown"
+              disabled={loading}
               popupRender={() => (
                 <div className="tags-dropdown-content">
                   <div className="tags-dropdown-header">
@@ -375,7 +438,7 @@ function RoadmapList(): React.ReactElement {
             </Dropdown>
           </Col>
           <Col xs={24} sm={24} md={8} lg={10} xl={12}>
-            <Space.Compact style={{ width: '100%' }}>
+            <Space.Compact className="filter-search-compact">
               <Input
                 placeholder="Search roadmaps..."
                 allowClear
@@ -388,12 +451,14 @@ function RoadmapList(): React.ReactElement {
                   setCurrentPage(1)
                 }}
                 className="filter-search"
+                disabled={loading}
               />
               <Button
                 type="primary"
                 size="large"
                 icon={<SearchOutlined />}
                 onClick={() => handleSearch(searchText)}
+                disabled={loading}
               >
                 Search
               </Button>
@@ -407,6 +472,7 @@ function RoadmapList(): React.ReactElement {
               block
               icon={<FilterOutlined />}
               onClick={handleApplyFilters}
+              disabled={loading}
             >
               Filter
             </Button>
@@ -416,17 +482,30 @@ function RoadmapList(): React.ReactElement {
 
       <div className="roadmap-list-content">
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px' }}>
-            <Spin size="large" />
+          <div>
+            {renderSkeletonCards()}
           </div>
         ) : error ? (
-          <Alert
-            message="Error loading roadmaps"
-            description={error}
-            type="error"
-            showIcon
-            style={{ marginTop: '60px' }}
-          />
+          <div className="roadmap-list-error-container">
+            <Alert
+              message="Error loading roadmaps"
+              description={error}
+              type="error"
+              showIcon
+              className="roadmap-list-error"
+              action={
+                <Button
+                  size="small"
+                  type="primary"
+                  icon={<ReloadOutlined />}
+                  onClick={handleRetry}
+                  loading={loading}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          </div>
         ) : filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
             {filteredRoadmaps.map((roadmap) => (
@@ -436,15 +515,40 @@ function RoadmapList(): React.ReactElement {
             ))}
           </Row>
         ) : (
-          <Empty
-            description="No roadmaps found"
-            style={{ marginTop: '60px' }}
-          />
+          <div className="roadmap-list-empty-container">
+            <Empty
+              description={
+                hasActiveFilters
+                  ? 'No roadmaps match your filters'
+                  : 'No roadmaps available'
+              }
+              className="roadmap-list-empty"
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+            >
+              {hasActiveFilters ? (
+                <Button
+                  type="primary"
+                  icon={<ClearOutlined />}
+                  onClick={handleClearFilters}
+                >
+                  Clear Filters
+                </Button>
+              ) : (
+                <Button
+                  type="primary"
+                  icon={<ReloadOutlined />}
+                  onClick={handleRetry}
+                >
+                  Refresh
+                </Button>
+              )}
+            </Empty>
+          </div>
         )}
       </div>
 
       {!loading && !error && totalRecords > 0 && (
-        <div style={{ marginTop: '32px', textAlign: 'center' }}>
+        <div className="roadmap-list-pagination">
           <Pagination
             current={currentPage}
             total={totalRecords}
@@ -454,6 +558,7 @@ function RoadmapList(): React.ReactElement {
             onChange={(page) => {
               setCurrentPage(page)
             }}
+            disabled={loading}
           />
         </div>
       )}

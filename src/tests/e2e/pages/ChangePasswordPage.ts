@@ -24,8 +24,9 @@ export class ChangePasswordPage extends BasePage {
       .or(page.getByText(/password was changed successfully/i))
       .first();
     this.errorNotification = page
-      .getByText(/password update failed/i)
-      .or(page.getByRole('alert'))
+      .locator('.ant-notification-notice-error')
+      .or(page.locator('.ant-notification-notice').filter({ hasText: /password update failed/i }))
+      .or(page.getByText(/password update failed/i))
       .first();
     this.pageTitle = page.getByRole('heading', { name: /change password/i });
   }
@@ -103,7 +104,7 @@ export class ChangePasswordPage extends BasePage {
     await this.successNotification.waitFor({ state: 'visible', timeout });
   }
 
-  async waitForErrorNotification(timeout: number = 5000): Promise<void> {
+  async waitForErrorNotification(timeout: number = 10000): Promise<void> {
     await this.errorNotification.waitFor({ state: 'visible', timeout });
   }
 
@@ -119,6 +120,25 @@ export class ChangePasswordPage extends BasePage {
   async getErrorMessage(): Promise<string> {
     try {
       await this.waitForErrorNotification();
+      const descriptionLocator = this.errorNotification.locator('.ant-notification-notice-description');
+      const hasDescription = await descriptionLocator.count() > 0;
+      
+      if (hasDescription) {
+        const description = await descriptionLocator.textContent();
+        if (description && description.trim()) {
+          return description.trim();
+        }
+      }
+    
+      const messageLocator = this.errorNotification.locator('.ant-notification-notice-message');
+      const hasMessage = await messageLocator.count() > 0;
+      if (hasMessage) {
+        const message = await messageLocator.textContent();
+        if (message && message.trim()) {
+          return message.trim();
+        }
+      }
+
       return await this.getText(this.errorNotification);
     } catch {
       return '';

@@ -248,7 +248,8 @@ test.describe('Change Password Feature', () => {
 
       const errorMessage = await changePasswordPage.getErrorMessage();
       expect(errorMessage.length).toBeGreaterThan(0);
-      expect(errorMessage).toMatch(/failed|incorrect|wrong|error/i);
+      expect(errorMessage).toMatch(/old password is incorrect|incorrect|wrong|failed/i);
+      expect(errorMessage).not.toMatch(/^error\./);
     });
 
     test('should show error notification on API failure', async () => {
