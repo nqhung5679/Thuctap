@@ -7,6 +7,7 @@
 export interface Category {
   id: number
   name: string
+  description?: string
 }
 
 // Tag type
@@ -68,7 +69,7 @@ export type RoadmapListResponse = ApiResponse<Roadmap[]>
 export interface RoadmapFilters {
   keyword?: string
   tag?: string
-  category?: string
+  category?: string | number // Support both category name (string) and category ID (number)
   page?: number
   per_page?: number
 }

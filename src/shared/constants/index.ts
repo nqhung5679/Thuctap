@@ -29,6 +29,9 @@ export const API_ENDPOINTS = {
     UPDATE: '/api/tags/:id',
     DELETE: '/api/tags/:id',
   },
+  CATEGORY: {
+    LIST: '/api/categories',
+  },
 } as const
 
 // Route paths

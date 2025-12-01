@@ -5,10 +5,9 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Fullstack: '#722ed1',
   DevOps: '#fa8c16',
   Mobile: '#eb2f96',
+  'Mobile App': '#eb2f96',
+  'Cyber Security': '#ff4d4f',
+  'Data Science': '#722ed1',
 }
-
-// Skill tag colors mapping
-// Available categories
-export const CATEGORIES = ['All', 'Frontend', 'Backend', 'Fullstack', 'DevOps', 'Mobile'] as const
 
 export { SKILL_COLORS, getTagColor } from './tagColors'

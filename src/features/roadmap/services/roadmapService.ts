@@ -73,9 +73,17 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
     }
 
     if (filters?.category) {
-      roadmaps = roadmaps.filter((roadmap) =>
-        roadmap.category?.name?.toLowerCase() === filters.category?.toLowerCase()
-      )
+      // Support both category ID (number) and category name (string)
+      if (typeof filters.category === 'number') {
+        roadmaps = roadmaps.filter((roadmap) =>
+          roadmap.category?.id === filters.category
+        )
+      } else if (typeof filters.category === 'string') {
+        const categoryName = filters.category.toLowerCase()
+        roadmaps = roadmaps.filter((roadmap) =>
+          roadmap.category?.name?.toLowerCase() === categoryName
+        )
+      }
     }
 
     if (filters?.tag) {

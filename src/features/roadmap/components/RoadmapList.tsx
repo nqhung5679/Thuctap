@@ -4,10 +4,10 @@ import { useState, useMemo, useEffect, useCallback } from 'react'
 import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Alert, Pagination, Skeleton } from 'antd'
 import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons'
 
-import type { Roadmap } from '../types'
-import { getRoadmaps } from '../services'
+import type { Roadmap, Category } from '../types'
+import { getRoadmaps, getCategories } from '../services'
 import { useFormError } from '@/shared/hooks'
-import { CATEGORIES } from '../constants'
+import { CATEGORY_COLORS } from '../constants'
 
 import './RoadmapList.css'
 
@@ -19,27 +19,31 @@ const { Option } = Select
  */
 function RoadmapList(): React.ReactElement {
   const [searchText, setSearchText] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string>('All')
+  const [selectedCategory, setSelectedCategory] = useState<string | number>('All')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [tagDropdownOpen, setTagDropdownOpen] = useState<boolean>(false)
-  const [tempSelectedCategory, setTempSelectedCategory] = useState<string>('All')
+  const [tempSelectedCategory, setTempSelectedCategory] = useState<string | number>('All')
   const [tempSelectedTags, setTempSelectedTags] = useState<string[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState<number>(1)
-  const [totalRecords, setTotalRecords] = useState<number>(0)
   const pageSize = 9
   const { handleError } = useFormError()
 
   const [roadmaps, setRoadmaps] = useState<Roadmap[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
 
-  // Category colors mapping
+  // Category colors mapping - fallback to default colors if not found
   const categoryColors: Record<string, string> = {
     Frontend: '#1890ff',
     Backend: '#52c41a',
     Fullstack: '#722ed1',
     DevOps: '#fa8c16',
     Mobile: '#eb2f96',
+    'Mobile App': '#eb2f96',
+    'Cyber Security': '#ff4d4f',
+    'Data Science': '#722ed1',
+    ...CATEGORY_COLORS,
   }
 
   // Tag colors mapping for skill tags
@@ -79,31 +83,16 @@ function RoadmapList(): React.ReactElement {
     YAML: '#cb171e',
   }
 
-  // Load roadmaps from API service
+  // Load roadmaps from API service (chỉ load một lần, filter sẽ làm client-side)
   const loadRoadmaps = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const filters: any = {
-        page: currentPage,
-        per_page: pageSize,
-      }
-      if (selectedCategory !== 'All') {
-        filters.category = selectedCategory
-      }
-      if (searchText.trim()) {
-        filters.keyword = searchText.trim()
-      }
-      if (selectedTags.length > 0) {
-        filters.tag = selectedTags[0] // API chỉ support 1 tag filter
-      }
-
-      const response = await getRoadmaps(filters)
+      // Load tất cả roadmaps, không filter ở đây
+      // Filter sẽ được thực hiện client-side
+      const response = await getRoadmaps()
       if (response.success && response.data) {
         setRoadmaps(response.data)
-        if (response.meta?.pagination) {
-          setTotalRecords(response.meta.pagination.total_records)
-        }
       } else {
         const errorMessage = response.error?.status === 401 
           ? 'Please log in to view roadmaps' 
@@ -120,11 +109,24 @@ function RoadmapList(): React.ReactElement {
     } finally {
       setLoading(false)
     }
-  }, [selectedCategory, searchText, selectedTags, currentPage, handleError, pageSize])
+  }, [handleError])
 
+  // Load categories from API
+  const loadCategories = useCallback(async () => {
+    try {
+      const categoriesData = await getCategories()
+      setCategories(categoriesData)
+    } catch (err) {
+      console.error('Error loading categories:', err)
+    }
+  }, [])
+
+  // Load roadmaps và categories khi component mount
   useEffect(() => {
     loadRoadmaps()
-  }, [loadRoadmaps])
+    loadCategories()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Chỉ chạy một lần khi mount
 
   
   // Get all unique tags from roadmaps
@@ -140,17 +142,56 @@ function RoadmapList(): React.ReactElement {
     return Array.from(tags).sort()
   }, [roadmaps])
 
-  // Filter roadmaps client-side for tags (API only supports 1 tag filter, but we allow multiple)
+  // Filter roadmaps client-side với searchText, category và tags
+  // Tags: Logic OR - roadmap chỉ cần có 1 trong các tags đã chọn là sẽ hiển thị
   const filteredRoadmaps = useMemo(() => {
-    if (selectedTags.length === 0) {
-      return roadmaps
-    }
-    return roadmaps.filter((roadmap) => {
-      return selectedTags.some((tag) => {
-        return roadmap.tags?.some((t) => t.name === tag)
+    let filtered = roadmaps
+
+    // Filter theo searchText (tìm trong name, category name, và tags)
+    if (searchText.trim()) {
+      const keyword = searchText.trim().toLowerCase()
+      filtered = filtered.filter((roadmap) => {
+        const nameMatch = roadmap.name.toLowerCase().includes(keyword)
+        const categoryMatch = roadmap.category?.name?.toLowerCase().includes(keyword)
+        const tagMatch = roadmap.tags?.some((tag) => 
+          tag.name.toLowerCase().includes(keyword)
+        )
+        return nameMatch || categoryMatch || tagMatch
       })
-    })
-  }, [roadmaps, selectedTags])
+    }
+
+    // Filter theo category
+    if (selectedCategory !== 'All') {
+      if (typeof selectedCategory === 'number') {
+        filtered = filtered.filter((roadmap) => roadmap.category?.id === selectedCategory)
+      } else {
+        filtered = filtered.filter((roadmap) => 
+          roadmap.category?.name?.toLowerCase() === selectedCategory.toString().toLowerCase()
+        )
+      }
+    }
+
+    // Filter theo tags với logic OR
+    if (selectedTags.length > 0) {
+      filtered = filtered.filter((roadmap) => {
+        // Roadmap chỉ cần có 1 trong các tags đã chọn là được
+        return selectedTags.some((selectedTag) => {
+          return roadmap.tags?.some((roadmapTag) => roadmapTag.name === selectedTag)
+        })
+      })
+    }
+
+    return filtered
+  }, [roadmaps, searchText, selectedCategory, selectedTags])
+
+  // Paginate filtered roadmaps
+  const paginatedRoadmaps = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize
+    const endIndex = startIndex + pageSize
+    return filteredRoadmaps.slice(startIndex, endIndex)
+  }, [filteredRoadmaps, currentPage, pageSize])
+
+  const totalFilteredRecords = filteredRoadmaps.length
 
   const handleSearch = (value: string): void => {
     setSearchText(value)
@@ -165,9 +206,17 @@ function RoadmapList(): React.ReactElement {
   }
 
   const handleCategoryChange = (value: string): void => {
-    setTempSelectedCategory(value)
     if (!value || value === 'All') {
+      setTempSelectedCategory('All')
       setSelectedCategory('All')
+      return
+    }
+    // Find category by name and use its ID
+    const category = categories.find(cat => cat.name === value)
+    if (category) {
+      setTempSelectedCategory(category.id)
+    } else {
+      setTempSelectedCategory('All')
     }
   }
 
@@ -356,7 +405,7 @@ function RoadmapList(): React.ReactElement {
             <Select
               placeholder="Category"
               className="filter-select"
-              value={tempSelectedCategory === 'All' ? undefined : tempSelectedCategory}
+              value={tempSelectedCategory === 'All' ? undefined : categories.find(cat => cat.id === tempSelectedCategory)?.name}
               onChange={handleCategoryChange}
               suffixIcon={<AppstoreOutlined />}
               size="large"
@@ -366,10 +415,11 @@ function RoadmapList(): React.ReactElement {
                 setTempSelectedCategory('All')
                 setSelectedCategory('All')
               }}
+              loading={categories.length === 0}
             >
-              {CATEGORIES.filter((cat) => cat !== 'All').map((cat) => (
-                <Option key={cat} value={cat}>
-                  {cat}
+              {categories.map((cat) => (
+                <Option key={cat.id} value={cat.name}>
+                  {cat.name}
                 </Option>
               ))}
             </Select>
@@ -508,7 +558,7 @@ function RoadmapList(): React.ReactElement {
           </div>
         ) : filteredRoadmaps.length > 0 ? (
           <Row gutter={[24, 24]}>
-            {filteredRoadmaps.map((roadmap) => (
+            {paginatedRoadmaps.map((roadmap) => (
               <Col key={roadmap.id} xs={24} sm={12} md={8} lg={8} xl={8}>
                 {renderRoadmapCard(roadmap)}
               </Col>
@@ -547,11 +597,11 @@ function RoadmapList(): React.ReactElement {
         )}
       </div>
 
-      {!loading && !error && totalRecords > 0 && (
+      {!loading && !error && totalFilteredRecords > 0 && (
         <div className="roadmap-list-pagination">
           <Pagination
             current={currentPage}
-            total={totalRecords}
+            total={totalFilteredRecords}
             pageSize={pageSize}
             showQuickJumper
             showTotal={(total, range) => `${range[0]}-${range[1]} of ${total} roadmaps`}
