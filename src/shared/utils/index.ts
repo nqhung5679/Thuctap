@@ -43,3 +43,28 @@ export const removeStorageItem = (key: string): void => {
     console.error(`Error removing storage item ${key}:`, error)
   }
 }
+
+/**
+ * Normalize image URL from backend
+ * If URL is relative (starts with /files/), prepend BASE_URL
+ * If URL is already absolute, return as is
+ * @param url - Image URL from backend (can be relative or absolute)
+ * @returns Full URL that can be used in img src
+ */
+export const normalizeImageUrl = (url: string | undefined | null): string | undefined => {
+  if (!url) return undefined
+  
+  // If already absolute URL (http:// or https://), return as is
+  if (/^https?:\/\//i.test(url)) {
+    return url
+  }
+  
+  // If relative URL starting with /files/, prepend BASE_URL
+  if (url.startsWith('/files/')) {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8386'
+    return `${baseUrl.replace(/\/$/, '')}${url}`
+  }
+  
+  // If relative URL not starting with /, assume it's already relative to current origin
+  return url
+}

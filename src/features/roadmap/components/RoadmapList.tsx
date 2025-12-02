@@ -339,7 +339,7 @@ function RoadmapList(): React.ReactElement {
           roadmap.avatar_url ? (
             <div className="roadmap-card-visual">
               <img
-                src={roadmap.avatar_url}
+                src={normalizeImageUrl(roadmap.avatar_url)}
                 alt={roadmap.name}
                 className="roadmap-card-image"
                 onError={(e) => {
