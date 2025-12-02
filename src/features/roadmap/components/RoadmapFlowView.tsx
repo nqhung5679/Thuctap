@@ -14,9 +14,12 @@ import '@xyflow/react/dist/style.css'
 import type {
   RoadmapFlowNodeData,
   RoadmapFlowEdgeData,
-} from '../mappers/roadmapBuilderFlowMapper'
+} from '../mappers/roadmapViewFlowMapper'
 import { ViewNode } from './ViewNode'
-import { ROADMAP_CANVAS_HEIGHT } from '../constants/roadmapBuilderStyles'
+import {
+  ROADMAP_CANVAS_HEIGHT,
+  ROADMAP_NODE_TYPE_VIEW,
+} from '../constants/roadmapViewStyles'
 
 type RFNode = Node<RoadmapFlowNodeData>
 type RFEdge = Edge<RoadmapFlowEdgeData>
@@ -45,11 +48,11 @@ export function RoadmapFlowView({
   }, [edges, setInternalEdges])
 
   const nodeTypes = {
-    viewNode: ViewNode,
+    [ROADMAP_NODE_TYPE_VIEW]: ViewNode,
   }
 
   return (
-    <div style={{ width: '100%', height: ROADMAP_CANVAS_HEIGHT }}>
+    <div className="roadmap-flow-view-container" style={{ height: ROADMAP_CANVAS_HEIGHT }}>
       <ReactFlow
         nodes={internalNodes}
         edges={internalEdges}

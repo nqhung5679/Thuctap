@@ -10,7 +10,7 @@ import type {
   Roadmap,
   RoadmapListResponse,
   RoadmapFilters,
-  RoadmapBuilderApiResponse,
+  RoadmapViewApiResponse,
 } from '../types'
 
 /**
@@ -202,12 +202,12 @@ export async function getRoadmapJson(id: number): Promise<any> {
 }
 
 /**
- * Get roadmap builder data (read-only for viewing)
+ * Get roadmap view data (read-only for viewing)
  * GET /api/roadmaps/builder/:id
  */
-export async function getRoadmapBuilder(id: number): Promise<RoadmapBuilderApiResponse> {
+export async function getRoadmapView(id: number): Promise<RoadmapViewApiResponse> {
   const url = API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', id.toString())
-  const response = await get<RoadmapBuilderApiResponse>(url)
+  const response = await get<RoadmapViewApiResponse>(url)
   return response
 }
 

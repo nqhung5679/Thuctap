@@ -3,16 +3,17 @@ import { useParams } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
 import { Spin, Alert } from 'antd'
 
-import { getRoadmapBuilder } from '../services'
-import type { RoadmapBuilderApiResponse } from '../types'
+import { getRoadmapView } from '../services'
+import type { RoadmapViewApiResponse } from '../types'
 import {
   mapApiRoadmapToFlowModel,
   type RoadmapFlowModel,
-} from '../mappers/roadmapBuilderFlowMapper'
+} from '../mappers/roadmapViewFlowMapper'
 import { RoadmapFlowView } from './RoadmapFlowView'
 import { useFormError } from '@/shared/hooks'
+import { ROADMAP_MESSAGES } from '../constants/messages'
 
-import './RoadmapBuilder.css'
+import './RoadmapView.css'
 
 export default function RoadmapViewPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
@@ -23,9 +24,9 @@ export default function RoadmapViewPage(): React.ReactElement {
   const { handleError } = useFormError()
 
   useEffect(() => {
-    const loadRoadmapBuilder = async () => {
+    const loadRoadmapView = async () => {
       if (!id) {
-        setError('Roadmap ID is required')
+        setError(ROADMAP_MESSAGES.ID_REQUIRED)
         setLoading(false)
         return
       }
@@ -36,15 +37,15 @@ export default function RoadmapViewPage(): React.ReactElement {
       try {
         const roadmapId = parseInt(id, 10)
         if (isNaN(roadmapId)) {
-          throw new Error('Invalid roadmap ID')
+          throw new Error(ROADMAP_MESSAGES.INVALID_ID)
         }
 
-        const response: RoadmapBuilderApiResponse = await getRoadmapBuilder(roadmapId)
+        const response: RoadmapViewApiResponse = await getRoadmapView(roadmapId)
 
         if (!response.success || !response.data) {
           const errorMessage = response.success === false
-            ? response.message || 'Failed to load roadmap'
-            : 'Failed to load roadmap'
+            ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
+            : ROADMAP_MESSAGES.LOAD_FAILED
           throw new Error(errorMessage)
         }
 
@@ -53,7 +54,7 @@ export default function RoadmapViewPage(): React.ReactElement {
         setRoadmapName(response.data.name)
       } catch (err) {
         console.error('Error loading roadmap:', err)
-        const errorMessage = err instanceof Error ? err.message : 'Failed to load roadmap'
+        const errorMessage = err instanceof Error ? err.message : ROADMAP_MESSAGES.LOAD_FAILED
         handleError(err, errorMessage)
         setError(errorMessage)
       } finally {
@@ -61,15 +62,15 @@ export default function RoadmapViewPage(): React.ReactElement {
       }
     }
 
-    loadRoadmapBuilder()
+    loadRoadmapView()
   }, [id, handleError])
 
   if (loading) {
     return (
-      <div className="roadmap-builder-container">
-        <div style={{ textAlign: 'center', padding: '60px' }}>
+      <div className="roadmap-view-container">
+        <div className="roadmap-loading-container">
           <Spin size="large" />
-          <p>Đang tải roadmap...</p>
+          <p>{ROADMAP_MESSAGES.LOADING}</p>
         </div>
       </div>
     )
@@ -77,9 +78,9 @@ export default function RoadmapViewPage(): React.ReactElement {
 
   if (error) {
     return (
-      <div className="roadmap-builder-container">
+      <div className="roadmap-view-container">
         <Alert
-          message="Lỗi"
+          message={ROADMAP_MESSAGES.ERROR_TITLE}
           description={error}
           type="error"
           showIcon
@@ -90,10 +91,10 @@ export default function RoadmapViewPage(): React.ReactElement {
 
   if (!flowModel || flowModel.nodes.length === 0) {
     return (
-      <div className="roadmap-builder-container">
+      <div className="roadmap-view-container">
         <Alert
-          message="Không có dữ liệu"
-          description="Roadmap này chưa có dữ liệu builder."
+          message={ROADMAP_MESSAGES.NO_DATA_TITLE}
+          description={ROADMAP_MESSAGES.NO_DATA_DESCRIPTION}
           type="info"
           showIcon
         />
@@ -102,15 +103,15 @@ export default function RoadmapViewPage(): React.ReactElement {
   }
 
   return (
-    <div className="roadmap-builder-page">
-      <div className="roadmap-builder-toolbar">
-        <div className="roadmap-builder-toolbar-text">
-          <h1 className="roadmap-builder-toolbar-title">{roadmapName}</h1>
+    <div className="roadmap-view-page">
+      <div className="roadmap-view-toolbar">
+        <div className="roadmap-view-toolbar-text">
+          <h1 className="roadmap-view-toolbar-title">{roadmapName}</h1>
         </div>
       </div>
 
-      <div className="roadmap-builder-layout">
-        <section className="roadmap-builder-canvas">
+      <div className="roadmap-view-layout">
+        <section className="roadmap-view-canvas">
           <ReactFlowProvider>
             <RoadmapFlowView
               nodes={flowModel.nodes}

@@ -1,17 +1,16 @@
 import { memo } from 'react'
-import { Handle, Position, type NodeProps, type Node, type Edge } from '@xyflow/react'
+import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import type {
   RoadmapFlowNodeData,
-  RoadmapFlowEdgeData,
-} from '../mappers/roadmapBuilderFlowMapper'
+} from '../mappers/roadmapViewFlowMapper'
 import {
   ROADMAP_NODE_FONT_FAMILY,
   getNodeSize,
   getNodeColors,
-} from '../constants/roadmapBuilderStyles'
+} from '../constants/roadmapViewStyles'
+import { ROADMAP_MESSAGES } from '../constants/messages'
 
 type RFNode = Node<RoadmapFlowNodeData>
-type RFEdge = Edge<RoadmapFlowEdgeData>
 
 export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
   const { data } = props
@@ -39,7 +38,7 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
       <Handle type="target" position={Position.Top} />
 
       <div className="view-node-label">
-        {data.label || data.name || (data.nodeKind === 'parent' ? 'Name' : 'Sub name')}
+        {data.label || data.name || (data.nodeKind === 'parent' ? ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.PARENT : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
       </div>
 
       <Handle type="source" position={Position.Bottom} />

@@ -97,8 +97,8 @@ export interface RoadmapJson {
   edges: RoadmapEdge[]
 }
 
-// Roadmap Builder API Types
-export interface RoadmapBuilderApiNode {
+// Roadmap View API Types
+export interface RoadmapViewApiNode {
   node_key: string
   name: string
   description: string
@@ -109,7 +109,7 @@ export interface RoadmapBuilderApiNode {
   data_json: Record<string, unknown> | null
 }
 
-export interface RoadmapBuilderApiEdge {
+export interface RoadmapViewApiEdge {
   edge_key: string
   source_node_key: string
   target_node_key: string
@@ -119,36 +119,36 @@ export interface RoadmapBuilderApiEdge {
   data_json: Record<string, unknown> | null
 }
 
-export interface RoadmapBuilderApiData {
+export interface RoadmapViewApiData {
   id: number
   name: string
   description: string
-  nodes: RoadmapBuilderApiNode[]
-  edges: RoadmapBuilderApiEdge[]
+  nodes: RoadmapViewApiNode[]
+  edges: RoadmapViewApiEdge[]
 }
 
-export interface RoadmapBuilderApiErrorItem {
+export interface RoadmapViewApiErrorItem {
   status: number
   code: string
   message: string
 }
 
-export interface RoadmapBuilderApiSuccessResponse {
+export interface RoadmapViewApiSuccessResponse {
   success: true
-  data: RoadmapBuilderApiData
+  data: RoadmapViewApiData
   error: null
   meta: unknown
 }
 
-export interface RoadmapBuilderApiErrorResponse {
+export interface RoadmapViewApiErrorResponse {
   success: false
   message: string
-  errors: RoadmapBuilderApiErrorItem[]
+  errors: RoadmapViewApiErrorItem[]
   meta: unknown
 }
 
-export type RoadmapBuilderApiResponse =
-  | RoadmapBuilderApiSuccessResponse
-  | RoadmapBuilderApiErrorResponse
+export type RoadmapViewApiResponse =
+  | RoadmapViewApiSuccessResponse
+  | RoadmapViewApiErrorResponse
 
 

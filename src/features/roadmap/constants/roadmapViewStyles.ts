@@ -1,6 +1,14 @@
-// Roadmap Builder Styles Constants
+// Roadmap View Styles Constants
 
 export type RoadmapFlowNodeKind = 'parent' | 'child'
+
+// Node and Edge Types
+export const ROADMAP_NODE_TYPE_VIEW = 'viewNode'
+export const ROADMAP_EDGE_TYPE_SMOOTHSTEP = 'smoothstep'
+
+// Node Kind Values
+export const ROADMAP_NODE_KIND_PARENT: RoadmapFlowNodeKind = 'parent'
+export const ROADMAP_NODE_KIND_CHILD: RoadmapFlowNodeKind = 'child'
 
 // Canvas height
 export const ROADMAP_CANVAS_HEIGHT = 'calc(100vh - 120px)'

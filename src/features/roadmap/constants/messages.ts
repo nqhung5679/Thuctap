@@ -1,0 +1,14 @@
+export const ROADMAP_MESSAGES = {
+  LOADING: 'Đang tải roadmap...',
+  ERROR_TITLE: 'Lỗi',
+  NO_DATA_TITLE: 'Không có dữ liệu',
+  NO_DATA_DESCRIPTION: 'Roadmap này chưa có dữ liệu builder.',
+  ID_REQUIRED: 'Roadmap ID is required',
+  INVALID_ID: 'Invalid roadmap ID',
+  LOAD_FAILED: 'Failed to load roadmap',
+  NODE_DEFAULT_LABEL: {
+    PARENT: 'Name',
+    CHILD: 'Sub name',
+  },
+} as const
+
