@@ -10,7 +10,7 @@ interface RoadmapCardProps {
 }
 
 const RoadmapCard = memo(({ roadmap, onClick }: RoadmapCardProps) => {
-  const categoryColor = CATEGORY_COLORS[roadmap.category] || '#8c8c8c'
+  const categoryColor = CATEGORY_COLORS[roadmap.category.name] || '#8c8c8c'
   const [hasImageError, setHasImageError] = useState(false)
 
   useEffect(() => {
@@ -21,14 +21,14 @@ const RoadmapCard = memo(({ roadmap, onClick }: RoadmapCardProps) => {
     <Card
       className="roadmap-card"
       hoverable
-      onClick={() => onClick(roadmap.id)}
+      onClick={() => onClick(String(roadmap.id))}
       bordered
       cover={
         <div className="roadmap-card-visual">
-          {!hasImageError && roadmap.thumbnail ? (
+          {!hasImageError && roadmap.avatarUrl ? (
             <img
-              src={roadmap.thumbnail}
-              alt={roadmap.title}
+              src={roadmap.avatarUrl}
+              alt={roadmap.name}
               className="roadmap-card-image"
               onError={() => setHasImageError(true)}
             />
@@ -42,7 +42,7 @@ const RoadmapCard = memo(({ roadmap, onClick }: RoadmapCardProps) => {
               className="roadmap-category-tag"
               style={{ '--category-color': categoryColor } as React.CSSProperties}
             >
-              {roadmap.category}
+              {roadmap.category.name}
             </Tag>
           </div>
         </div>
@@ -50,17 +50,17 @@ const RoadmapCard = memo(({ roadmap, onClick }: RoadmapCardProps) => {
     >
       <div className="roadmap-card-content">
         <div className="roadmap-card-footer">
-          <div className="roadmap-card-title">{roadmap.title}</div>
-          {roadmap.skillTags && roadmap.skillTags.length > 0 && (
+          <div className="roadmap-card-title">{roadmap.name}</div>
+          {roadmap.tags && roadmap.tags.length > 0 && (
             <div className="roadmap-card-skill-tags">
               <Space size={[6, 6]} wrap>
-                {roadmap.skillTags.map((skillTag) => (
+                {roadmap.tags.map((tag) => (
                   <span 
-                    key={skillTag} 
+                    key={tag.id} 
                     className="roadmap-skill-tag"
-                    data-skill-tag={skillTag}
+                    data-skill-tag={tag.name}
                   >
-                    {skillTag}
+                    {tag.name}
                   </span>
                 ))}
               </Space>

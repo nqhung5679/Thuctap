@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 // 2. Third-party libraries
 import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Alert, Pagination, Skeleton } from 'antd'
@@ -8,6 +9,7 @@ import type { Roadmap, Category } from '../types'
 import { getRoadmaps, getCategories } from '../services'
 import { useFormError } from '@/shared/hooks'
 import { CATEGORY_COLORS } from '../constants'
+import { ROUTES } from '@/shared/constants'
 
 import './RoadmapList.css'
 
@@ -18,6 +20,7 @@ const { Option } = Select
  * Displays list of roadmaps with search and filter functionality
  */
 function RoadmapList(): React.ReactElement {
+  const navigate = useNavigate()
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string | number>('All')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
@@ -252,8 +255,8 @@ function RoadmapList(): React.ReactElement {
   }, [selectedCategory, selectedTags])
 
   const handleRoadmapClick = (roadmapId: number): void => {
-    // TODO: Navigate to roadmap detail when implemented
-    console.log('Navigate to roadmap:', roadmapId)
+    // Navigate to roadmap view page (read-only mode)
+    navigate(ROUTES.USER.ROADMAP_VIEW.replace(':id', roadmapId.toString()))
   }
 
   const handleRetry = (): void => {
