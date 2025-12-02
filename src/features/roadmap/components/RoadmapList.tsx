@@ -8,6 +8,7 @@ import type { Roadmap, Category } from '../types'
 import { getRoadmaps, getCategories } from '../services'
 import { useFormError } from '@/shared/hooks'
 import { CATEGORY_COLORS } from '../constants'
+import { normalizeImageUrl } from '@/shared/utils'
 
 import './RoadmapList.css'
 
@@ -336,7 +337,7 @@ function RoadmapList(): React.ReactElement {
           roadmap.avatar_url ? (
             <div className="roadmap-card-visual">
               <img
-                src={roadmap.avatar_url}
+                src={normalizeImageUrl(roadmap.avatar_url)}
                 alt={roadmap.name}
                 className="roadmap-card-image"
                 onError={(e) => {

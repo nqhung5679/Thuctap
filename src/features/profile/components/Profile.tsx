@@ -4,6 +4,7 @@ import { Card, Descriptions, Avatar, Typography, Spin, Alert, Button, Menu } fro
 import type { MenuProps } from 'antd'
 import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined } from '@ant-design/icons'
 import { getProfile, type UserProfileResponse } from '@/features/auth/services'
+import { normalizeImageUrl } from '@/shared/utils'
 import './Profile.css'
 
 const ChangePassword = lazy(() => import('./ChangePassword'))
@@ -100,7 +101,7 @@ function Profile(): React.ReactElement {
     return (
       <div className="profile-details">
         <div className="profile-avatar-section">
-          <Avatar size={120} icon={<UserOutlined />} src={user.avatarUrl} className="profile-avatar" />
+          <Avatar size={120} icon={<UserOutlined />} src={normalizeImageUrl(user.avatarUrl)} className="profile-avatar" />
           <div className="profile-avatar-meta">
             <Title level={4} className="profile-name">
               {`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email}
