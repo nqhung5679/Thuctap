@@ -92,24 +92,19 @@ export async function getRoadmaps(
       )
     }
 
-    const totalRecords = roadmaps.length
-    const page = filters?.page || ROADMAP_DEFAULTS.PAGE
-    const perPage = filters?.per_page || ROADMAP_DEFAULTS.PER_PAGE
-    const startIndex = (page - 1) * perPage
-    const endIndex = startIndex + perPage
-    const paginated = roadmaps.slice(startIndex, endIndex)
-
+    // Return all roadmaps without pagination
+    // Component will handle pagination client-side
     return {
       success: true,
-      data: paginated,
+      data: roadmaps,
       error: null,
       meta: {
         pagination: {
-          total_records: totalRecords,
-          items_count: paginated.length,
-          per_page: perPage,
-          current_page: page,
-          total_pages: Math.ceil(totalRecords / perPage),
+          total_records: roadmaps.length,
+          items_count: roadmaps.length,
+          per_page: roadmaps.length,
+          current_page: 1,
+          total_pages: 1,
         },
       },
     }
