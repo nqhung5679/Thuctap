@@ -21,6 +21,9 @@ export const API_ENDPOINTS = {
     SEARCH: '/api/search',
     GET_BY_ID: '/api/roadmaps/:id',
     GET_JSON: '/api/roadmaps/:id/json',
+    BUILDER: {
+      GET: '/api/roadmaps/builder/:id',
+    },
   },
   TAG: {
     LIST: '/api/tags',
@@ -45,7 +48,7 @@ export const ROUTES = {
     PROFILE: '/user/profile',
     RESOURCES: '/user/resources',
     SUPPORT: '/user/support',
-    ROADMAP_BUILDER: '/user/roadmap/:id/builder',
+    ROADMAP_VIEW: '/user/roadmap/:id',
     TAGS: '/user/tags',
   },
   // Legacy routes (for backward compatibility)

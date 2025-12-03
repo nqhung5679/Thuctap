@@ -97,3 +97,58 @@ export interface RoadmapJson {
   edges: RoadmapEdge[]
 }
 
+// Roadmap View API Types
+export interface RoadmapViewApiNode {
+  node_key: string
+  name: string
+  description: string
+  node_type: string
+  position_x: number
+  position_y: number
+  parent_node_key: string | null
+  data_json: Record<string, unknown> | null
+}
+
+export interface RoadmapViewApiEdge {
+  edge_key: string
+  source_node_key: string
+  target_node_key: string
+  source_handle: string | null
+  target_handle: string | null
+  edge_type: string
+  data_json: Record<string, unknown> | null
+}
+
+export interface RoadmapViewApiData {
+  id: number
+  name: string
+  description: string
+  nodes: RoadmapViewApiNode[]
+  edges: RoadmapViewApiEdge[]
+}
+
+export interface RoadmapViewApiErrorItem {
+  status: number
+  code: string
+  message: string
+}
+
+export interface RoadmapViewApiSuccessResponse {
+  success: true
+  data: RoadmapViewApiData
+  error: null
+  meta: unknown
+}
+
+export interface RoadmapViewApiErrorResponse {
+  success: false
+  message: string
+  errors: RoadmapViewApiErrorItem[]
+  meta: unknown
+}
+
+export type RoadmapViewApiResponse =
+  | RoadmapViewApiSuccessResponse
+  | RoadmapViewApiErrorResponse
+
+

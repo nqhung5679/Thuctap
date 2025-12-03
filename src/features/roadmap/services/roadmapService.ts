@@ -6,23 +6,51 @@
 import { get } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
-import type { Roadmap, RoadmapListResponse, RoadmapFilters } from '../types'
+import type {
+  Roadmap,
+  RoadmapListResponse,
+  RoadmapFilters,
+  RoadmapViewApiResponse,
+} from '../types'
+
+/**
+ * Convert relative URL to absolute URL if needed
+ * If URL starts with /files/, prepend BASE_URL
+ */
+function normalizeImageUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined
+  // If URL is already absolute (starts with http:// or https://), return as is
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url
+  }
+  // If URL starts with /files/, prepend BASE_URL
+  if (url.startsWith('/files/')) {
+    return `${API_ENDPOINTS.BASE_URL}${url}`
+  }
+  // If URL starts with /, it's relative to current origin, prepend BASE_URL
+  if (url.startsWith('/')) {
+    return `${API_ENDPOINTS.BASE_URL}${url}`
+  }
+  // Otherwise return as is
+  return url
+}
 
 /**
  * Map backend RoadmapResponse to frontend Roadmap format
  */
 function mapRoadmapResponse(backendRoadmap: any): Roadmap {
+  const avatarUrl = normalizeImageUrl(backendRoadmap.avatarUrl)
   return {
     id: backendRoadmap.id,
     name: backendRoadmap.name,
-    avatarUrl: backendRoadmap.avatarUrl,
+    avatarUrl: avatarUrl,
     createdAt: backendRoadmap.createdAt,
     updatedAt: backendRoadmap.updatedAt,
     authorName: backendRoadmap.authorName,
     category: backendRoadmap.category,
     tags: backendRoadmap.tags || [],
     // Frontend convenience aliases
-    avatar_url: backendRoadmap.avatarUrl,
+    avatar_url: avatarUrl,
     created_at: backendRoadmap.createdAt,
     updated_at: backendRoadmap.updatedAt,
     author: backendRoadmap.authorName,
@@ -171,5 +199,15 @@ export async function getRoadmapJson(id: number): Promise<any> {
   const url = API_ENDPOINTS.ROADMAP.GET_JSON.replace(':id', id.toString())
   const response = await get<any>(url)
   return unwrapApiResponse(response)
+}
+
+/**
+ * Get roadmap view data (read-only for viewing)
+ * GET /api/roadmaps/builder/:id
+ */
+export async function getRoadmapView(id: number): Promise<RoadmapViewApiResponse> {
+  const url = API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', id.toString())
+  const response = await get<RoadmapViewApiResponse>(url)
+  return response
 }
 
