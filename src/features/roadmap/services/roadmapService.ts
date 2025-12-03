@@ -6,6 +6,7 @@
 import { get } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
+import { ROADMAP_DEFAULTS } from '../constants/messages'
 import type {
   Roadmap,
   RoadmapListResponse,
@@ -122,8 +123,8 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
 
     // Client-side pagination
     const totalRecords = roadmaps.length
-    const page = filters?.page || 1
-    const perPage = filters?.per_page || 10
+    const page = filters?.page || ROADMAP_DEFAULTS.PAGE
+    const perPage = filters?.per_page || ROADMAP_DEFAULTS.PER_PAGE
     const startIndex = (page - 1) * perPage
     const endIndex = startIndex + perPage
     const paginated = roadmaps.slice(startIndex, endIndex)

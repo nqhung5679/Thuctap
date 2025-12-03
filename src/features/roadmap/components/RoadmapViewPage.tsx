@@ -21,6 +21,7 @@ export default function RoadmapViewPage(): React.ReactElement {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [roadmapName, setRoadmapName] = useState<string>('')
+  const [roadmapDescription, setRoadmapDescription] = useState<string>('')
   const { handleError } = useFormError()
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function RoadmapViewPage(): React.ReactElement {
         const mappedFlowModel = mapApiRoadmapToFlowModel(response.data)
         setFlowModel(mappedFlowModel)
         setRoadmapName(response.data.name)
+        setRoadmapDescription(response.data.description || '')
       } catch (err) {
         console.error('Error loading roadmap:', err)
         const errorMessage = err instanceof Error ? err.message : ROADMAP_MESSAGES.LOAD_FAILED
@@ -107,6 +109,9 @@ export default function RoadmapViewPage(): React.ReactElement {
       <div className="roadmap-view-toolbar">
         <div className="roadmap-view-toolbar-text">
           <h1 className="roadmap-view-toolbar-title">{roadmapName}</h1>
+          {roadmapDescription && (
+            <p className="roadmap-view-toolbar-description">{roadmapDescription}</p>
+          )}
         </div>
       </div>
 

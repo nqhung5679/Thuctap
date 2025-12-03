@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -16,6 +16,7 @@ import type {
   RoadmapFlowEdgeData,
 } from '../mappers/roadmapViewFlowMapper'
 import { ViewNode } from './ViewNode'
+import { NodeDetailModal } from './NodeDetailModal'
 import {
   ROADMAP_CANVAS_HEIGHT,
   ROADMAP_NODE_TYPE_VIEW,
@@ -39,6 +40,8 @@ export function RoadmapFlowView({
   const [internalEdges, setInternalEdges, onEdgesChange] =
     useEdgesState<RFEdge>(edges)
 
+  const [selectedNode, setSelectedNode] = useState<RoadmapFlowNodeData | null>(null)
+
   useEffect(() => {
     setInternalNodes(nodes)
   }, [nodes, setInternalNodes])
@@ -47,30 +50,42 @@ export function RoadmapFlowView({
     setInternalEdges(edges)
   }, [edges, setInternalEdges])
 
+  const handleNodeClick = (_event: React.MouseEvent, node: RFNode) => {
+    setSelectedNode(node.data)
+  }
+
+  const handleCloseModal = () => {
+    setSelectedNode(null)
+  }
+
   const nodeTypes = {
     [ROADMAP_NODE_TYPE_VIEW]: ViewNode,
   }
 
   return (
-    <div className="roadmap-flow-view-container" style={{ height: ROADMAP_CANVAS_HEIGHT }}>
-      <ReactFlow
-        nodes={internalNodes}
-        edges={internalEdges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        nodeTypes={nodeTypes}
-        fitView
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable={false}
-        panOnDrag={true}
-        zoomOnScroll={true}
-        zoomOnPinch={true}
-      >
-        <Background />
-        <Controls />
-        <MiniMap position="bottom-left" />
-      </ReactFlow>
-    </div>
+    <>
+      <div className="roadmap-flow-view-container" style={{ height: ROADMAP_CANVAS_HEIGHT }}>
+        <ReactFlow
+          nodes={internalNodes}
+          edges={internalEdges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onNodeClick={handleNodeClick}
+          nodeTypes={nodeTypes}
+          fitView
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={true}
+          panOnDrag={true}
+          zoomOnScroll={true}
+          zoomOnPinch={true}
+        >
+          <Background />
+          <Controls />
+          <MiniMap position="bottom-left" />
+        </ReactFlow>
+      </div>
+      <NodeDetailModal node={selectedNode} onClose={handleCloseModal} />
+    </>
   )
 }

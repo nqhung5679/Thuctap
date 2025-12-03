@@ -10,5 +10,11 @@ export const ROADMAP_MESSAGES = {
     PARENT: 'Name',
     CHILD: 'Sub name',
   },
+  CLOSE_BUTTON: '×',
+} as const
+
+export const ROADMAP_DEFAULTS = {
+  PER_PAGE: 10,
+  PAGE: 1,
 } as const
 

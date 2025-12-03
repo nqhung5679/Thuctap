@@ -10,7 +10,7 @@ import { getRoadmaps, getCategories } from '../services'
 import { useFormError } from '@/shared/hooks'
 import { CATEGORY_COLORS } from '../constants'
 import { ROUTES } from '@/shared/constants'
-
+import { normalizeImageUrl } from '@/shared/utils'
 import './RoadmapList.css'
 
 const { Option } = Select
