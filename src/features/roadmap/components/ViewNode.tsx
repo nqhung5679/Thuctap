@@ -53,7 +53,11 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
           </div>
         )}
         <div className="view-node-label">
-          {data.label || data.name || (data.nodeKind === ROADMAP_NODE_KIND_PARENT ? ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.PARENT : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
+          {data.label ||
+            data.name ||
+            (data.nodeKind === ROADMAP_NODE_KIND_PARENT
+              ? ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.PARENT
+              : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
         </div>
         {hasDescription && (
           <div className="view-node-description">

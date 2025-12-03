@@ -1,4 +1,3 @@
-// Category colors mapping
 export const CATEGORY_COLORS: Record<string, string> = {
   Frontend: '#1890ff',
   Backend: '#52c41a',

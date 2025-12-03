@@ -1,8 +1,3 @@
-/**
- * Icon Mapper Utility
- * Maps icon names to react-icons components
- */
-
 import { type IconType } from 'react-icons'
 import {
   FaHtml5,
@@ -48,9 +43,7 @@ import {
   SiGraphql,
 } from 'react-icons/si'
 
-type IconComponent = IconType
-
-const ICON_COMPONENT_MAP: Record<string, IconComponent> = {
+const ICON_COMPONENT_MAP: Record<string, IconType> = {
   html5: FaHtml5,
   html: FaHtml5,
   css3: FaCss3Alt,
@@ -108,14 +101,9 @@ const ICON_COMPONENT_MAP: Record<string, IconComponent> = {
   ux: FaPalette,
 }
 
-/**
- * Get icon component from icon name
- * @param iconName - Icon name from data_json.icon
- * @returns Icon component or null if not found
- */
 export function getIconComponent(
   iconName: string | undefined | null
-): IconComponent | null {
+): IconType | null {
   if (!iconName) return null
 
   const normalized = iconName.toLowerCase().trim()

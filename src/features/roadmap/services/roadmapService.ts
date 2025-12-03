@@ -1,8 +1,3 @@
-/**
- * Roadmap Service
- * API service for roadmap operations
- */
-
 import { get } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
@@ -14,31 +9,17 @@ import type {
   RoadmapViewApiResponse,
 } from '../types'
 
-/**
- * Convert relative URL to absolute URL if needed
- * If URL starts with /files/, prepend BASE_URL
- */
 function normalizeImageUrl(url: string | undefined | null): string | undefined {
   if (!url) return undefined
-  // If URL is already absolute (starts with http:// or https://), return as is
   if (url.startsWith('http://') || url.startsWith('https://')) {
     return url
   }
-  // If URL starts with /files/, prepend BASE_URL
-  if (url.startsWith('/files/')) {
+  if (url.startsWith('/files/') || url.startsWith('/')) {
     return `${API_ENDPOINTS.BASE_URL}${url}`
   }
-  // If URL starts with /, it's relative to current origin, prepend BASE_URL
-  if (url.startsWith('/')) {
-    return `${API_ENDPOINTS.BASE_URL}${url}`
-  }
-  // Otherwise return as is
   return url
 }
 
-/**
- * Map backend RoadmapResponse to frontend Roadmap format
- */
 function mapRoadmapResponse(backendRoadmap: any): Roadmap {
   const avatarUrl = normalizeImageUrl(backendRoadmap.avatarUrl)
   return {
@@ -50,7 +31,6 @@ function mapRoadmapResponse(backendRoadmap: any): Roadmap {
     authorName: backendRoadmap.authorName,
     category: backendRoadmap.category,
     tags: backendRoadmap.tags || [],
-    // Frontend convenience aliases
     avatar_url: avatarUrl,
     created_at: backendRoadmap.createdAt,
     updated_at: backendRoadmap.updatedAt,
@@ -60,15 +40,10 @@ function mapRoadmapResponse(backendRoadmap: any): Roadmap {
   }
 }
 
-/**
- * Get list of roadmaps
- * GET /api/roadmaps
- * Note: Backend currently doesn't support filters, returns all roadmaps
- */
-export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapListResponse> {
+export async function getRoadmaps(
+  filters?: RoadmapFilters
+): Promise<RoadmapListResponse> {
   try {
-    // Backend API currently doesn't support query params, returns all roadmaps
-    // Filters will be handled client-side for now
     const response = await get<ApiResponse<Roadmap[]>>(API_ENDPOINTS.ROADMAP.LIST)
     
     if (!response.success || !response.data) {
@@ -88,10 +63,7 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
       }
     }
 
-    // Map backend response to frontend format
     let roadmaps = response.data.map(mapRoadmapResponse)
-
-    // Client-side filtering (since backend doesn't support filters yet)
     if (filters?.keyword) {
       const keyword = filters.keyword.toLowerCase()
       roadmaps = roadmaps.filter((roadmap) =>
@@ -102,7 +74,6 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
     }
 
     if (filters?.category) {
-      // Support both category ID (number) and category name (string)
       if (typeof filters.category === 'number') {
         roadmaps = roadmaps.filter((roadmap) =>
           roadmap.category?.id === filters.category
@@ -121,7 +92,6 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
       )
     }
 
-    // Client-side pagination
     const totalRecords = roadmaps.length
     const page = filters?.page || ROADMAP_DEFAULTS.PAGE
     const perPage = filters?.per_page || ROADMAP_DEFAULTS.PER_PAGE
@@ -157,11 +127,11 @@ export async function getRoadmaps(filters?: RoadmapFilters): Promise<RoadmapList
   }
 }
 
-/**
- * Search roadmaps by keyword
- * GET /api/search?keyword=...
- */
-export async function searchRoadmaps(keyword: string, page?: number, perPage?: number): Promise<RoadmapListResponse> {
+export async function searchRoadmaps(
+  keyword: string,
+  page?: number,
+  perPage?: number
+): Promise<RoadmapListResponse> {
   const params = new URLSearchParams()
   params.append('keyword', keyword)
   
@@ -177,10 +147,6 @@ export async function searchRoadmaps(keyword: string, page?: number, perPage?: n
   return response
 }
 
-/**
- * Get roadmap by ID
- * GET /api/roadmaps/:id
- */
 export async function getRoadmapById(id: number): Promise<Roadmap> {
   const url = API_ENDPOINTS.ROADMAP.GET_BY_ID.replace(':id', id.toString())
   const response = await get<ApiResponse<Roadmap>>(url)
@@ -192,21 +158,15 @@ export async function getRoadmapById(id: number): Promise<Roadmap> {
   return response.data
 }
 
-/**
- * Get roadmap JSON data for builder
- * GET /api/roadmaps/:id/json
- */
 export async function getRoadmapJson(id: number): Promise<any> {
   const url = API_ENDPOINTS.ROADMAP.GET_JSON.replace(':id', id.toString())
   const response = await get<any>(url)
   return unwrapApiResponse(response)
 }
 
-/**
- * Get roadmap view data (read-only for viewing)
- * GET /api/roadmaps/builder/:id
- */
-export async function getRoadmapView(id: number): Promise<RoadmapViewApiResponse> {
+export async function getRoadmapView(
+  id: number
+): Promise<RoadmapViewApiResponse> {
   const url = API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', id.toString())
   const response = await get<RoadmapViewApiResponse>(url)
   return response

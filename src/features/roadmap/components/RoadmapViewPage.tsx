@@ -44,9 +44,10 @@ export default function RoadmapViewPage(): React.ReactElement {
         const response: RoadmapViewApiResponse = await getRoadmapView(roadmapId)
 
         if (!response.success || !response.data) {
-          const errorMessage = response.success === false
-            ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
-            : ROADMAP_MESSAGES.LOAD_FAILED
+          const errorMessage =
+            response.success === false
+              ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
+              : ROADMAP_MESSAGES.LOAD_FAILED
           throw new Error(errorMessage)
         }
 
@@ -55,8 +56,8 @@ export default function RoadmapViewPage(): React.ReactElement {
         setRoadmapName(response.data.name)
         setRoadmapDescription(response.data.description || '')
       } catch (err) {
-        console.error('Error loading roadmap:', err)
-        const errorMessage = err instanceof Error ? err.message : ROADMAP_MESSAGES.LOAD_FAILED
+        const errorMessage =
+          err instanceof Error ? err.message : ROADMAP_MESSAGES.LOAD_FAILED
         handleError(err, errorMessage)
         setError(errorMessage)
       } finally {

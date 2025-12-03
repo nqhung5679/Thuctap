@@ -20,7 +20,10 @@ export function NodeDetailModal({
 
   return (
     <div className="node-detail-modal-overlay" onClick={onClose}>
-      <div className="node-detail-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="node-detail-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="node-detail-modal-header">
           <div className="node-detail-modal-title-section">
             {IconComponent && (
