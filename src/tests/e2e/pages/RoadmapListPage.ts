@@ -38,8 +38,14 @@ export class RoadmapListPage extends BasePage {
     this.categoryFilter = page.getByRole('combobox', { name: /category/i })
       .or(page.locator('.ant-select').first());
 
-    // Tag filter
-    this.tagFilter = page.getByRole('button', { name: /tag/i })
+    // Tag filter - the dropdown trigger
+    // Try multiple strategies: by class, by text content, by icon
+    this.tagFilter = page.locator('.tags-select-display')
+      .or(page.locator('.tags-dropdown-trigger'))
+      .or(page.locator('text=Tags').locator('..').locator('..')) // Find by text and go up to parent
+      .or(page.getByText('Tags', { exact: false }).locator('..').locator('..'))
+      .or(page.locator('.ant-dropdown-trigger').filter({ has: page.locator('.tags-select-display') }))
+      .or(page.getByRole('button', { name: /tag/i }))
       .or(page.locator('[data-testid="tag-filter"]'));
 
     // Filter button
@@ -208,15 +214,37 @@ export class RoadmapListPage extends BasePage {
 
   /**
    * Select category filter
-   * @param category - Category name to filter by
+   * @param category - Category name to filter by (or "All" to clear)
    */
   async selectCategory(category: string): Promise<void> {
     await this.click(this.categoryFilter);
     await this.wait(300);
     
-    // Select the category option
-    const option = this.page.getByRole('option', { name: new RegExp(category, 'i') });
-    await this.click(option);
+    if (category === 'All') {
+      // For "All", clear the selection or select the first "All" option if available
+      try {
+        // Try to find and click "All" option
+        const allOption = this.page.locator('.ant-select-item-option-content')
+          .filter({ hasText: /^all$/i })
+          .first();
+        if (await this.isVisible(allOption)) {
+          await this.click(allOption);
+        } else {
+          // If no "All" option, clear the selection
+          await this.page.keyboard.press('Escape');
+        }
+      } catch {
+        // Clear selection
+        await this.page.keyboard.press('Escape');
+      }
+    } else {
+      // Select the category option
+      const option = this.page.locator('.ant-select-item-option-content')
+        .filter({ hasText: new RegExp(`^${category}$`, 'i') })
+        .first();
+      await this.click(option);
+    }
+    
     await this.wait(500);
   }
 
@@ -231,7 +259,63 @@ export class RoadmapListPage extends BasePage {
    * Open tag filter dropdown
    */
   async openTagFilter(): Promise<void> {
-    await this.click(this.tagFilter);
+    await this.waitForRoadmapsLoad();
+    await this.wait(1000); // Wait for filters to render
+    
+    // Find filter section first
+    const filterSection = this.page.locator('.roadmap-list-filters');
+    const hasFilterSection = await filterSection.count() > 0;
+    if (!hasFilterSection) {
+      throw new Error('Filter section not found on page');
+    }
+    
+    // Try to find and click the tag filter using multiple strategies within filter section
+    const selectors = [
+      { locator: filterSection.locator('.tags-select-display').first(), name: '.tags-select-display' },
+      { locator: filterSection.locator('.tags-dropdown-trigger').first(), name: '.tags-dropdown-trigger' },
+      { locator: filterSection.getByText('Tags', { exact: false }).first(), name: 'text=Tags' },
+      { locator: filterSection.locator('.ant-dropdown-trigger').filter({ has: this.page.locator('.tags-select-display') }).first(), name: 'ant-dropdown with tags-select' },
+      // Fallback: try to find any clickable element containing "Tags"
+      { locator: filterSection.locator('*:has-text("Tags")').first(), name: 'any element with Tags text' }
+    ];
+    
+    let clicked = false;
+    for (const { locator, name } of selectors) {
+      try {
+        const count = await locator.count();
+        if (count > 0) {
+          await locator.waitFor({ state: 'attached', timeout: 3000 });
+          const isVisible = await locator.isVisible().catch(() => false);
+          
+          if (isVisible) {
+            // Check if disabled
+            const isDisabled = await locator.isDisabled().catch(() => false);
+            if (!isDisabled) {
+              await this.click(locator);
+              clicked = true;
+              break;
+            } else {
+              // Wait a bit more if disabled (might be loading)
+              await this.wait(1000);
+              const stillDisabled = await locator.isDisabled().catch(() => false);
+              if (!stillDisabled) {
+                await this.click(locator);
+                clicked = true;
+                break;
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // Try next selector
+        continue;
+      }
+    }
+    
+    if (!clicked) {
+      throw new Error('Could not find or click tag filter element. Tried multiple selectors within filter section.');
+    }
+    
     await this.wait(300);
   }
 
@@ -240,13 +324,19 @@ export class RoadmapListPage extends BasePage {
    * @param tag - Tag name to filter by
    */
   async selectTag(tag: string): Promise<void> {
-    await this.openTagFilter();
+    // Open tag filter if not already open
+    if (!(await this.isTagDropdownOpen())) {
+      await this.openTagFilter();
+      await this.wait(300);
+    }
     
-    // Select the tag option
-    const tagOption = this.page.getByRole('checkbox', { name: new RegExp(tag, 'i') })
-      .or(this.page.getByText(new RegExp(tag, 'i')));
+    // Select the tag option - tags are clickable elements with class "tag-item"
+    const tagOption = this.page.locator('.tag-item')
+      .filter({ hasText: new RegExp(tag, 'i') })
+      .first();
+    
     await this.click(tagOption);
-    await this.wait(500);
+    await this.wait(300);
   }
 
   /**
@@ -444,6 +534,178 @@ export class RoadmapListPage extends BasePage {
       }
     }
     return true;
+  }
+
+  /**
+   * Check if category filter is available
+   * @returns true if category filter is visible
+   */
+  async hasCategoryFilter(): Promise<boolean> {
+    await this.waitForRoadmapsLoad();
+    return await this.isVisible(this.categoryFilter);
+  }
+
+  /**
+   * Get available categories from the category filter dropdown
+   * @returns Array of category names
+   */
+  async getAvailableCategories(): Promise<string[]> {
+    if (!(await this.hasCategoryFilter())) {
+      return [];
+    }
+
+    try {
+      await this.click(this.categoryFilter);
+      await this.wait(300);
+      
+      // Get all option elements
+      const options = this.page.locator('.ant-select-item-option-content');
+      const count = await options.count();
+      const categories: string[] = ['All']; // Always include "All"
+      
+      for (let i = 0; i < count; i++) {
+        const option = options.nth(i);
+        const text = await this.getText(option);
+        if (text && text.trim() && text.trim() !== 'All') {
+          categories.push(text.trim());
+        }
+      }
+      
+      // Close dropdown by clicking outside or pressing Escape
+      await this.page.keyboard.press('Escape');
+      await this.wait(200);
+      
+      return categories;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Check if tag filter is available
+   * @returns true if tag filter exists and is visible or can be interacted with
+   */
+  async hasTagFilter(): Promise<boolean> {
+    await this.waitForRoadmapsLoad();
+    await this.wait(1000); // Wait a bit for filters section to render
+    
+    // First, check if filter section exists
+    const filterSection = this.page.locator('.roadmap-list-filters');
+    const hasFilterSection = await filterSection.count() > 0;
+    if (!hasFilterSection) {
+      return false;
+    }
+    
+    // Try multiple strategies to find the tag filter within the filter section
+    const selectors = [
+      // Direct class selectors
+      filterSection.locator('.tags-select-display'),
+      filterSection.locator('.tags-dropdown-trigger'),
+      // Find by text content
+      filterSection.getByText('Tags', { exact: false }),
+      // Ant Design dropdown wrapper
+      filterSection.locator('.ant-dropdown-trigger').filter({ has: this.page.locator('.tags-select-display') }),
+      // Any element containing "Tags" text that's clickable
+      filterSection.locator('*:has-text("Tags")').first(),
+    ];
+    
+    for (const element of selectors) {
+      try {
+        const count = await element.count();
+        if (count > 0) {
+          // Check if it's visible
+          const isVisible = await element.first().isVisible().catch(() => false);
+          if (isVisible) {
+            return true;
+          }
+          // Even if not visible, check if it exists in DOM (might be hidden but still interactable)
+          const isAttached = await element.first().evaluate((el) => {
+            return el.offsetParent !== null || window.getComputedStyle(el).display !== 'none';
+          }).catch(() => false);
+          if (isAttached) {
+            return true;
+          }
+        }
+      } catch {
+        // Try next selector
+        continue;
+      }
+    }
+    
+    return false;
+  }
+
+  /**
+   * Check if tag dropdown is open
+   * @returns true if tag dropdown is open
+   */
+  async isTagDropdownOpen(): Promise<boolean> {
+    try {
+      const dropdown = this.page.locator('.tags-dropdown-content');
+      return await this.isVisible(dropdown);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Get available tags from the tag filter dropdown
+   * @returns Array of tag names
+   */
+  async getAvailableTags(): Promise<string[]> {
+    if (!(await this.hasTagFilter())) {
+      return [];
+    }
+
+    try {
+      // Open tag filter if not already open
+      if (!(await this.isTagDropdownOpen())) {
+        await this.openTagFilter();
+        await this.wait(300);
+      }
+      
+      // Get all tag elements from the dropdown
+      const tagElements = this.page.locator('.tag-item');
+      const count = await tagElements.count();
+      const tags: string[] = [];
+      
+      for (let i = 0; i < count; i++) {
+        const tag = tagElements.nth(i);
+        const text = await this.getText(tag);
+        if (text && text.trim()) {
+          tags.push(text.trim());
+        }
+      }
+      
+      return tags;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Clear all selected tags using the "Clear all" button in the dropdown
+   */
+  async clearAllTags(): Promise<void> {
+    // Open tag filter if not already open
+    if (!(await this.isTagDropdownOpen())) {
+      await this.openTagFilter();
+      await this.wait(300);
+    }
+    
+    try {
+      // Find and click the "Clear all" button
+      const clearAllButton = this.page.locator('.tags-clear-all')
+        .or(this.page.getByRole('button', { name: /clear all/i }));
+      
+      if (await this.isVisible(clearAllButton)) {
+        await this.click(clearAllButton);
+        await this.wait(300);
+      }
+    } catch {
+      // If clear all button is not visible, it might mean no tags are selected
+      // In that case, do nothing
+    }
   }
 }
 

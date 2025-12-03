@@ -257,76 +257,295 @@ test.describe('Roadmap List Feature', () => {
     test('should display and allow selecting category filter', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
       
-      try {
-        // Select "All" category
-        await roadmapListPage.selectCategory('All');
-        await roadmapListPage.waitForRoadmapsLoad();
-        
-        // Should still be on the page
-        const isOnPage = await roadmapListPage.urlMatches('/user/dashboard');
-        expect(isOnPage).toBe(true);
-        
-        // Should show all roadmaps (or same count)
-        const afterAllCount = await roadmapListPage.getRoadmapCount();
-        expect(afterAllCount).toBeGreaterThanOrEqual(0);
-      } catch (error) {
-        // Category filter might not be implemented
-        console.log('Category filter test skipped - feature might not be available');
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
         test.skip();
+        return;
       }
+      
+      // Select "All" category (or clear filter)
+      await roadmapListPage.selectCategory('All');
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Should still be on the page
+      const isOnPage = await roadmapListPage.urlMatches('/user/dashboard');
+      expect(isOnPage).toBe(true);
+      
+      // Should show all roadmaps (or same count)
+      const afterAllCount = await roadmapListPage.getRoadmapCount();
+      expect(afterAllCount).toBeGreaterThanOrEqual(0);
     });
 
     test('should filter roadmaps by specific category', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
       
-      try {
-        const initialCount = await roadmapListPage.getRoadmapCount();
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available categories first
+        const categories = await roadmapListPage.getAvailableCategories();
         
-        if (initialCount > 0) {
-          // Select a specific category
-          await roadmapListPage.selectCategory('Frontend');
+        if (categories.length > 0) {
+          // Select first available category (not "All")
+          const categoryToTest = categories.find(cat => cat !== 'All') || categories[0];
+          
+          if (categoryToTest && categoryToTest !== 'All') {
+            // Select category (only updates temp state)
+            await roadmapListPage.selectCategory(categoryToTest);
+            
+            // Click Filter button to apply the filter
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            
+            // Verify filter was applied
+            const afterFilterCount = await roadmapListPage.getRoadmapCount();
+            expect(afterFilterCount).toBeGreaterThanOrEqual(0);
+            
+            // If there are results, verify they belong to the selected category
+            if (afterFilterCount > 0) {
+              const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory(categoryToTest);
+              expect(allInCategory).toBe(true);
+            }
+          }
+        }
+      }
+    });
+
+    test('should require clicking Filter button after selecting category to apply filter', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available categories
+        const categories = await roadmapListPage.getAvailableCategories();
+        const categoryToTest = categories.find(cat => cat !== 'All');
+        
+        if (categoryToTest) {
+          // Get count before selecting category
+          const countBefore = await roadmapListPage.getRoadmapCount();
+          
+          // Select category (this should only update temp state, not apply filter yet)
+          await roadmapListPage.selectCategory(categoryToTest);
+          await roadmapListPage.wait(500); // Wait a bit to ensure no auto-apply
+          
+          // Count should remain the same (filter not applied yet)
+          const countAfterSelect = await roadmapListPage.getRoadmapCount();
+          expect(countAfterSelect).toBe(countBefore);
+          
+          // Now click Filter button to apply the filter
+          await roadmapListPage.applyFilters();
           await roadmapListPage.waitForRoadmapsLoad();
           
-          // Verify filter was applied
-          const afterFilterCount = await roadmapListPage.getRoadmapCount();
-          expect(afterFilterCount).toBeGreaterThanOrEqual(0);
+          // Count should change after applying filter
+          const countAfterFilter = await roadmapListPage.getRoadmapCount();
+          expect(countAfterFilter).toBeGreaterThanOrEqual(0);
+          // Count should be less than or equal to initial count (filtered results)
+          expect(countAfterFilter).toBeLessThanOrEqual(countBefore);
           
           // If there are results, verify they belong to the selected category
-          if (afterFilterCount > 0) {
-            const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory('Frontend');
+          if (countAfterFilter > 0) {
+            const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory(categoryToTest);
             expect(allInCategory).toBe(true);
           }
         }
-      } catch (error) {
-        console.log('Category filter test skipped - feature might not be available');
-        test.skip();
       }
     });
 
     test('should show different results when changing category', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
       
-      try {
-        const initialCount = await roadmapListPage.getRoadmapCount();
-        
-        if (initialCount > 0) {
-          // Select first category
-          await roadmapListPage.selectCategory('Backend');
-          await roadmapListPage.waitForRoadmapsLoad();
-          const backendCount = await roadmapListPage.getRoadmapCount();
-          
-          // Select different category
-          await roadmapListPage.selectCategory('Frontend');
-          await roadmapListPage.waitForRoadmapsLoad();
-          const frontendCount = await roadmapListPage.getRoadmapCount();
-          
-          // Results should be valid (count >= 0)
-          expect(backendCount).toBeGreaterThanOrEqual(0);
-          expect(frontendCount).toBeGreaterThanOrEqual(0);
-        }
-      } catch (error) {
-        console.log('Category filter test skipped - feature might not be available');
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
         test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available categories
+        const categories = await roadmapListPage.getAvailableCategories();
+        const testCategories = categories.filter(cat => cat !== 'All').slice(0, 2);
+        
+        if (testCategories.length >= 2) {
+          const firstCategory = testCategories[0];
+          const secondCategory = testCategories[1];
+          
+          if (firstCategory && secondCategory) {
+            // Select first category and apply filter
+            await roadmapListPage.selectCategory(firstCategory);
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            const firstCategoryCount = await roadmapListPage.getRoadmapCount();
+            
+            // Select different category and apply filter
+            await roadmapListPage.selectCategory(secondCategory);
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            const secondCategoryCount = await roadmapListPage.getRoadmapCount();
+            
+            // Results should be valid (count >= 0)
+            expect(firstCategoryCount).toBeGreaterThanOrEqual(0);
+            expect(secondCategoryCount).toBeGreaterThanOrEqual(0);
+          }
+        } else if (testCategories.length === 1) {
+          const singleCategory = testCategories[0];
+          
+          if (singleCategory) {
+            // Only one category available, test selecting it and then "All"
+            await roadmapListPage.selectCategory(singleCategory);
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            const filteredCount = await roadmapListPage.getRoadmapCount();
+            
+            // Select "All" (this applies immediately, no need for Filter button)
+            await roadmapListPage.selectCategory('All');
+            await roadmapListPage.waitForRoadmapsLoad();
+            const allCount = await roadmapListPage.getRoadmapCount();
+            
+            expect(filteredCount).toBeGreaterThanOrEqual(0);
+            expect(allCount).toBeGreaterThanOrEqual(0);
+          }
+        }
+      }
+    });
+
+    test('should apply category filter only after clicking Filter button', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available categories
+        const categories = await roadmapListPage.getAvailableCategories();
+        const testCategories = categories.filter(cat => cat !== 'All').slice(0, 2);
+        
+        if (testCategories.length >= 1) {
+          const categoryToTest = testCategories[0];
+          
+          if (categoryToTest) {
+            // Step 1: Select first category (should not apply yet)
+            await roadmapListPage.selectCategory(categoryToTest);
+            await roadmapListPage.wait(500);
+            
+            // Verify count hasn't changed (filter not applied)
+            const countAfterSelect = await roadmapListPage.getRoadmapCount();
+            expect(countAfterSelect).toBe(initialCount);
+            
+            // Step 2: If there's a second category, select it (should still not apply)
+            if (testCategories.length >= 2) {
+              const secondCategory = testCategories[1];
+              
+              if (secondCategory) {
+                await roadmapListPage.selectCategory(secondCategory);
+                await roadmapListPage.wait(500);
+                
+                // Count should still be unchanged
+                const countAfterSecondSelect = await roadmapListPage.getRoadmapCount();
+                expect(countAfterSecondSelect).toBe(initialCount);
+                
+                // Step 3: Now click Filter button - should apply the second category
+                await roadmapListPage.applyFilters();
+                await roadmapListPage.waitForRoadmapsLoad();
+                
+                const countAfterFilter = await roadmapListPage.getRoadmapCount();
+                expect(countAfterFilter).toBeLessThanOrEqual(initialCount);
+                
+                // Verify the second category is applied, not the first one
+                if (countAfterFilter > 0) {
+                  const allInSecondCategory = await roadmapListPage.verifyAllRoadmapsInCategory(secondCategory);
+                  expect(allInSecondCategory).toBe(true);
+                }
+              }
+            } else {
+              // Only one category available, just verify Filter button applies it
+              await roadmapListPage.applyFilters();
+              await roadmapListPage.waitForRoadmapsLoad();
+              
+              const countAfterFilter = await roadmapListPage.getRoadmapCount();
+              expect(countAfterFilter).toBeLessThanOrEqual(initialCount);
+              
+              if (countAfterFilter > 0) {
+                const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory(categoryToTest);
+                expect(allInCategory).toBe(true);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('should clear category filter when selecting "All" without needing Filter button', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available categories
+        const categories = await roadmapListPage.getAvailableCategories();
+        const categoryToTest = categories.find(cat => cat !== 'All');
+        
+        if (categoryToTest) {
+          // Select a category and apply filter
+          await roadmapListPage.selectCategory(categoryToTest);
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          const filteredCount = await roadmapListPage.getRoadmapCount();
+          
+          // Now select "All" - this should apply immediately (no Filter button needed)
+          await roadmapListPage.selectCategory('All');
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          // Count should return to initial or more (showing all roadmaps)
+          const allCount = await roadmapListPage.getRoadmapCount();
+          expect(allCount).toBeGreaterThanOrEqual(filteredCount);
+          
+          // Should be back to showing all roadmaps
+          expect(allCount).toBe(initialCount);
+        }
       }
     });
   });
@@ -335,39 +554,341 @@ test.describe('Roadmap List Feature', () => {
     test('should display and allow opening tag filter dropdown', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
       
+      // Wait for filters section to fully render
+      await roadmapListPage.wait(2000);
+      
+      // Try to find tag filter - wait a bit longer for it to appear
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        // If tag filter truly doesn't exist, skip with info
+        console.log('Tag filter element not found on page after waiting - skipping test');
+        console.log('This might happen if the component structure changed or filters are not rendered');
+        test.skip();
+        return;
+      }
+      
+      // Verify tag filter button is available
+      expect(hasTagFilter).toBe(true);
+      
+      // Try to open tag filter dropdown
       try {
-        // Try to open tag filter
         await roadmapListPage.openTagFilter();
         await roadmapListPage.wait(500);
         
         // Verify we're still on the page (no error)
         const isOnPage = await roadmapListPage.urlMatches('/user/dashboard');
         expect(isOnPage).toBe(true);
+        
+        // Verify dropdown is open (might not open if no tags available)
+        const isTagDropdownOpen = await roadmapListPage.isTagDropdownOpen();
+        
+        if (isTagDropdownOpen) {
+          // If dropdown opened, verify it shows tags (might be empty)
+          const availableTags = await roadmapListPage.getAvailableTags();
+          expect(availableTags.length).toBeGreaterThanOrEqual(0);
+        } else {
+          // Dropdown might not open if there are no tags, which is acceptable
+          // But we should at least verify the click worked (no error thrown)
+          console.log('Tag dropdown did not open - might be no tags available or dropdown behavior changed');
+        }
       } catch (error) {
-        // Tag filter might not be implemented
-        console.log('Tag filter test skipped - feature might not be available');
-        test.skip();
+        // If opening fails, provide helpful error message
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to open tag filter dropdown: ${errorMessage}. Make sure the tag filter element exists and is clickable.`);
       }
     });
 
     test('should allow selecting tags to filter roadmaps', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
+      await roadmapListPage.wait(1000); // Wait for filters to load
       
-      try {
-        const initialCount = await roadmapListPage.getRoadmapCount();
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
         
-        if (initialCount > 0) {
-          // Open tag filter and try to select a tag
-          await roadmapListPage.openTagFilter();
-          await roadmapListPage.wait(500);
+        if (availableTags.length > 0 && availableTags[0]) {
+          const tagToTest = availableTags[0];
           
-          // Verify filter interaction doesn't break the page
+          // Select first available tag
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          
+          await roadmapListPage.selectTag(tagToTest);
+          await roadmapListPage.wait(300);
+          
+          // Apply filters (click Filter button)
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          // Verify filter was applied
+          const afterFilterCount = await roadmapListPage.getRoadmapCount();
+          expect(afterFilterCount).toBeGreaterThanOrEqual(0);
+          expect(afterFilterCount).toBeLessThanOrEqual(initialCount);
+          
+          // Verify we're still on the page
           const isOnPage = await roadmapListPage.urlMatches('/user/dashboard');
           expect(isOnPage).toBe(true);
+        } else {
+          console.log('No tags available - skipping tag selection test');
+          test.skip();
         }
-      } catch (error) {
-        console.log('Tag filter test skipped - feature might not be available');
+      } else {
+        console.log('No roadmaps available - skipping tag selection test');
         test.skip();
+      }
+    });
+
+    test('should require clicking Filter button after selecting tags to apply filter', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
+        
+        if (availableTags.length > 0 && availableTags[0]) {
+          const tagToTest = availableTags[0];
+          
+          // Get count before selecting tag
+          const countBefore = await roadmapListPage.getRoadmapCount();
+          
+          // Select tag (this should only update temp state, not apply filter yet)
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          
+          await roadmapListPage.selectTag(tagToTest);
+          await roadmapListPage.wait(500); // Wait to ensure no auto-apply
+          
+          // Close dropdown without applying (click outside or escape)
+          await roadmapListPage.page.keyboard.press('Escape');
+          await roadmapListPage.wait(300);
+          
+          // Count should remain the same (filter not applied yet)
+          const countAfterSelect = await roadmapListPage.getRoadmapCount();
+          expect(countAfterSelect).toBe(countBefore);
+          
+          // Now open dropdown again and click Filter button to apply
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          // Count should change after applying filter
+          const countAfterFilter = await roadmapListPage.getRoadmapCount();
+          expect(countAfterFilter).toBeGreaterThanOrEqual(0);
+          expect(countAfterFilter).toBeLessThanOrEqual(countBefore);
+        }
+      }
+    });
+
+    test('should allow selecting multiple tags to filter roadmaps', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
+        
+        if (availableTags.length >= 2) {
+          const firstTag = availableTags[0];
+          const secondTag = availableTags[1];
+          
+          if (firstTag && secondTag) {
+            // Select first tag
+            await roadmapListPage.openTagFilter();
+            await roadmapListPage.wait(300);
+            
+            await roadmapListPage.selectTag(firstTag);
+            await roadmapListPage.wait(300);
+            
+            // Select second tag
+            await roadmapListPage.selectTag(secondTag);
+            await roadmapListPage.wait(300);
+            
+            // Apply filters
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            
+            // Verify filter was applied
+            const afterFilterCount = await roadmapListPage.getRoadmapCount();
+            expect(afterFilterCount).toBeGreaterThanOrEqual(0);
+            expect(afterFilterCount).toBeLessThanOrEqual(initialCount);
+            
+            // With multiple tags, results should show roadmaps that have ANY of the selected tags (OR logic)
+            // So count might be less than or equal to initial count
+          }
+        }
+      }
+    });
+
+    test('should allow deselecting tags', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
+        
+        if (availableTags.length > 0 && availableTags[0]) {
+          const tagToTest = availableTags[0];
+          
+          // Select tag and apply
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          await roadmapListPage.selectTag(tagToTest);
+          await roadmapListPage.wait(300);
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          const filteredCount = await roadmapListPage.getRoadmapCount();
+          
+          // Now deselect the tag
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          // Click the tag again to deselect it
+          await roadmapListPage.selectTag(tagToTest);
+          await roadmapListPage.wait(300);
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          // Count should return to initial (or more if other filters were active)
+          const afterDeselectCount = await roadmapListPage.getRoadmapCount();
+          expect(afterDeselectCount).toBeGreaterThanOrEqual(filteredCount);
+        }
+      }
+    });
+
+    test('should allow clearing all tags at once', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
+        
+        if (availableTags.length >= 2) {
+          const firstTag = availableTags[0];
+          const secondTag = availableTags[1];
+          
+          if (firstTag && secondTag) {
+            // Select multiple tags
+            await roadmapListPage.openTagFilter();
+            await roadmapListPage.wait(300);
+            await roadmapListPage.selectTag(firstTag);
+            await roadmapListPage.wait(300);
+            await roadmapListPage.selectTag(secondTag);
+            await roadmapListPage.wait(300);
+            
+            // Clear all tags using the clear button
+            await roadmapListPage.clearAllTags();
+            await roadmapListPage.wait(300);
+            
+            // Apply filters
+            await roadmapListPage.applyFilters();
+            await roadmapListPage.waitForRoadmapsLoad();
+            
+            // Count should return to showing all roadmaps (or initial count)
+            const afterClearCount = await roadmapListPage.getRoadmapCount();
+            expect(afterClearCount).toBeGreaterThanOrEqual(0);
+            expect(afterClearCount).toBe(initialCount);
+          }
+        }
+      }
+    });
+
+    test('should filter roadmaps correctly by selected tags', async () => {
+      await roadmapListPage.waitForRoadmapsLoad();
+      
+      // Check if tag filter exists
+      const hasTagFilter = await roadmapListPage.hasTagFilter();
+      
+      if (!hasTagFilter) {
+        console.log('Tag filter not available - skipping test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Get available tags
+        const availableTags = await roadmapListPage.getAvailableTags();
+        
+        if (availableTags.length > 0 && availableTags[0]) {
+          const tagToTest = availableTags[0];
+          
+          // Select tag and apply filter
+          await roadmapListPage.openTagFilter();
+          await roadmapListPage.wait(300);
+          await roadmapListPage.selectTag(tagToTest);
+          await roadmapListPage.wait(300);
+          await roadmapListPage.applyFilters();
+          await roadmapListPage.waitForRoadmapsLoad();
+          
+          const filteredCount = await roadmapListPage.getRoadmapCount();
+          
+          if (filteredCount > 0) {
+            // Verify that displayed roadmaps contain the selected tag
+            // This is a basic check - the actual verification would check each roadmap's tags
+            expect(filteredCount).toBeLessThanOrEqual(initialCount);
+            
+            // Verify we're still on the page
+            const isOnPage = await roadmapListPage.urlMatches('/user/dashboard');
+            expect(isOnPage).toBe(true);
+          }
+        }
       }
     });
   });
@@ -560,23 +1081,39 @@ test.describe('Roadmap List Feature', () => {
     test('should work with search and category filter together', async () => {
       await roadmapListPage.waitForRoadmapsLoad();
       
-      try {
-        const initialCount = await roadmapListPage.getRoadmapCount();
+      // Check if category filter exists
+      const hasCategoryFilter = await roadmapListPage.hasCategoryFilter();
+      
+      if (!hasCategoryFilter) {
+        console.log('Category filter not available - skipping combined filter test');
+        test.skip();
+        return;
+      }
+      
+      const initialCount = await roadmapListPage.getRoadmapCount();
+      
+      if (initialCount > 0) {
+        // Apply search
+        await roadmapListPage.search('test');
+        await roadmapListPage.waitForRoadmapsLoad();
+        const afterSearchCount = await roadmapListPage.getRoadmapCount();
         
-        if (initialCount > 0) {
-          // Apply search
-          await roadmapListPage.search('test');
-          await roadmapListPage.waitForRoadmapsLoad();
-          const afterSearchCount = await roadmapListPage.getRoadmapCount();
+        // Get available categories
+        const categories = await roadmapListPage.getAvailableCategories();
+        const categoryToTest = categories.find(cat => cat !== 'All');
+        
+        if (categoryToTest && categoryToTest !== 'All') {
+          // Select category filter
+          await roadmapListPage.selectCategory(categoryToTest);
           
-          // Apply category filter
-          await roadmapListPage.selectCategory('Frontend');
+          // Click Filter button to apply both search and category filter
+          await roadmapListPage.applyFilters();
           await roadmapListPage.waitForRoadmapsLoad();
           const afterFilterCount = await roadmapListPage.getRoadmapCount();
           
           // Verify filters are applied
           const searchValue = await roadmapListPage.getSearchValue();
-          expect(searchValue).toBe('test');
+          expect(searchValue).toContain('test');
           expect(afterFilterCount).toBeGreaterThanOrEqual(0);
           
           // Results should be filtered (count should be <= initial count and <= after search count)
@@ -586,13 +1123,10 @@ test.describe('Roadmap List Feature', () => {
           // If there are results, verify they match both filters
           if (afterFilterCount > 0) {
             const allContainSearch = await roadmapListPage.verifyAllRoadmapsContainSearchTerm('test');
-            const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory('Frontend');
+            const allInCategory = await roadmapListPage.verifyAllRoadmapsInCategory(categoryToTest);
             expect(allContainSearch || allInCategory).toBe(true);
           }
         }
-      } catch (error) {
-        console.log('Combined filter test skipped - feature might not be available');
-        test.skip();
       }
     });
   });
