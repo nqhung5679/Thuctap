@@ -10,6 +10,7 @@ import { getRoadmaps, getCategories } from '../services'
 import { useFormError } from '@/shared/hooks'
 import { CATEGORY_COLORS } from '../constants'
 import { ROUTES } from '@/shared/constants'
+import { normalizeImageUrl } from '@/shared/utils'
 
 import './RoadmapList.css'
 
@@ -95,6 +96,7 @@ function RoadmapList(): React.ReactElement {
       // Filter sẽ được thực hiện client-side
       const response = await getRoadmaps()
       if (response.success && response.data) {
+        console.log(`[RoadmapList] Loaded ${response.data.length} roadmaps from API`)
         setRoadmaps(response.data)
       } else {
         const errorMessage = response.error?.status === 401 
