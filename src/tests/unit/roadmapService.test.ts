@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as roadmapService from '@/features/roadmap/services/roadmapService';
 import * as apiService from '@/services/api';
 import { API_ENDPOINTS } from '@/shared/constants';
-import type { RoadmapListResponse, RoadmapFilters, Roadmap } from '@/features/roadmap/types';
+import type { RoadmapListResponse, RoadmapFilters, Roadmap, RoadmapViewApiResponse } from '@/features/roadmap/types';
 
 vi.mock('@/services/api', () => ({
   get: vi.fn(),
@@ -648,6 +648,529 @@ describe('roadmapService - Unit Tests', () => {
       expect(result2.id).toBe(2);
       expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/1/json');
       expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/2/json');
+    });
+  });
+
+  describe('Unit: getRoadmapView Function', () => {
+    interface MockRoadmapViewNode {
+      node_key: string;
+      name: string;
+      description: string;
+      node_type: string;
+      position_x: number;
+      position_y: number;
+      parent_node_key: string | null;
+      data_json: Record<string, unknown> | null;
+    }
+
+    interface MockRoadmapViewEdge {
+      edge_key: string;
+      source_node_key: string;
+      target_node_key: string;
+      source_handle: string | null;
+      target_handle: string | null;
+      edge_type: string;
+      data_json: Record<string, unknown> | null;
+    }
+
+    interface MockRoadmapViewData {
+      id: number;
+      name: string;
+      description: string;
+      nodes: MockRoadmapViewNode[];
+      edges: MockRoadmapViewEdge[];
+    }
+
+    const createMockRoadmapViewSuccess = (
+      overrides?: Partial<MockRoadmapViewData>
+    ): RoadmapViewApiResponse => ({
+      success: true,
+      data: {
+        id: 1,
+        name: 'Test Roadmap',
+        description: 'Test description',
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Node 1',
+            description: 'Node 1 description',
+            node_type: 'default',
+            position_x: 100,
+            position_y: 200,
+            parent_node_key: null,
+            data_json: null,
+          },
+        ],
+        edges: [
+          {
+            edge_key: 'edge-1',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: null,
+            target_handle: null,
+            edge_type: 'default',
+            data_json: null,
+          },
+        ],
+        ...overrides,
+      },
+      error: null,
+      meta: null,
+    });
+
+    const createMockRoadmapViewError = (
+      message: string = 'Roadmap view not found',
+      errors: Array<{ status: number; code: string; message: string }> = [
+        { status: 404, code: 'NOT_FOUND', message },
+      ]
+    ): RoadmapViewApiResponse => ({
+      success: false,
+      message,
+      errors,
+      meta: null,
+    });
+
+    it('should call get API with correct builder endpoint and ID', async () => {
+      const mockResponse = createMockRoadmapViewSuccess();
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      await roadmapService.getRoadmapView(1);
+
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/1');
+    });
+
+    it('should return roadmap view data on successful API call', async () => {
+      const mockResponse = createMockRoadmapViewSuccess();
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result).toEqual(mockResponse);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data).toBeDefined();
+        expect(result.data.id).toBe(1);
+        expect(result.data.name).toBe('Test Roadmap');
+        expect(result.data.nodes).toHaveLength(1);
+        expect(result.data.edges).toHaveLength(1);
+      }
+    });
+
+    it('should return roadmap view with multiple nodes and edges', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Node 1',
+            description: 'Description 1',
+            node_type: 'default',
+            position_x: 100,
+            position_y: 200,
+            parent_node_key: null,
+            data_json: null,
+          },
+          {
+            node_key: 'node-2',
+            name: 'Node 2',
+            description: 'Description 2',
+            node_type: 'default',
+            position_x: 300,
+            position_y: 400,
+            parent_node_key: 'node-1',
+            data_json: { level: 2 },
+          },
+        ],
+        edges: [
+          {
+            edge_key: 'edge-1',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: 'output',
+            target_handle: 'input',
+            edge_type: 'default',
+            data_json: null,
+          },
+        ],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.nodes).toHaveLength(2);
+        expect(result.data.edges).toHaveLength(1);
+        expect(result.data.nodes[1]?.parent_node_key).toBe('node-1');
+        expect(result.data.nodes[1]?.data_json).toEqual({ level: 2 });
+      }
+    });
+
+    it('should return roadmap view with empty nodes and edges', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [],
+        edges: [],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.nodes).toEqual([]);
+        expect(result.data.edges).toEqual([]);
+      }
+    });
+
+    it('should handle roadmap view with null data_json fields', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Node 1',
+            description: 'Description',
+            node_type: 'default',
+            position_x: 0,
+            position_y: 0,
+            parent_node_key: null,
+            data_json: null,
+          },
+        ],
+        edges: [
+          {
+            edge_key: 'edge-1',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: null,
+            target_handle: null,
+            edge_type: 'default',
+            data_json: null,
+          },
+        ],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.nodes[0]?.data_json).toBeNull();
+        expect(result.data.edges[0]?.data_json).toBeNull();
+      }
+    });
+
+    it('should return error response when API call fails', async () => {
+      const mockErrorResponse = createMockRoadmapViewError('Roadmap view not found');
+      vi.mocked(apiService.get).mockResolvedValue(mockErrorResponse);
+
+      const result = await roadmapService.getRoadmapView(999);
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.message).toBe('Roadmap view not found');
+        expect(result.errors).toBeDefined();
+        expect(result.errors[0]?.status).toBe(404);
+        expect(result.errors[0]?.code).toBe('NOT_FOUND');
+      }
+    });
+
+    it('should handle error response with multiple error items', async () => {
+      const mockErrorResponse = createMockRoadmapViewError('Validation failed', [
+        { status: 400, code: 'VALIDATION_ERROR', message: 'Invalid roadmap ID' },
+        { status: 400, code: 'VALIDATION_ERROR', message: 'ID must be positive' },
+      ]);
+      vi.mocked(apiService.get).mockResolvedValue(mockErrorResponse);
+
+      const result = await roadmapService.getRoadmapView(0);
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.errors).toHaveLength(2);
+        expect(result.errors[0]?.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('should handle different roadmap IDs', async () => {
+      const mockResponse1 = createMockRoadmapViewSuccess({ id: 1, name: 'Roadmap 1' });
+      const mockResponse2 = createMockRoadmapViewSuccess({ id: 2, name: 'Roadmap 2' });
+
+      vi.mocked(apiService.get)
+        .mockResolvedValueOnce(mockResponse1)
+        .mockResolvedValueOnce(mockResponse2);
+
+      const result1 = await roadmapService.getRoadmapView(1);
+      const result2 = await roadmapService.getRoadmapView(2);
+
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/1');
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/2');
+
+      if (result1.success && result2.success) {
+        expect(result1.data.id).toBe(1);
+        expect(result1.data.name).toBe('Roadmap 1');
+        expect(result2.data.id).toBe(2);
+        expect(result2.data.name).toBe('Roadmap 2');
+      }
+    });
+
+    it('should handle roadmap view with complex data_json', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Complex Node',
+            description: 'Description',
+            node_type: 'custom',
+            position_x: 100,
+            position_y: 200,
+            parent_node_key: null,
+            data_json: {
+              level: 1,
+              resources: ['resource1', 'resource2'],
+              metadata: {
+                difficulty: 'hard',
+                duration: 120,
+              },
+            },
+          },
+        ],
+        edges: [],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.nodes[0]?.data_json).toEqual({
+          level: 1,
+          resources: ['resource1', 'resource2'],
+          metadata: {
+            difficulty: 'hard',
+            duration: 120,
+          },
+        });
+      }
+    });
+
+    it('should handle roadmap view with description field', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        description: 'This is a detailed roadmap description',
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.description).toBe('This is a detailed roadmap description');
+      }
+    });
+
+    it('should handle roadmap view with empty description', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        description: '',
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.description).toBe('');
+      }
+    });
+
+    it('should handle exception during API call', async () => {
+      const error = new Error('Network error');
+      vi.mocked(apiService.get).mockRejectedValue(error);
+
+      await expect(roadmapService.getRoadmapView(1)).rejects.toThrow('Network error');
+    });
+
+    it('should handle exception with status property', async () => {
+      const error = new Error('API error') as Error & { status?: number };
+      error.status = 500;
+      vi.mocked(apiService.get).mockRejectedValue(error);
+
+      await expect(roadmapService.getRoadmapView(1)).rejects.toThrow('API error');
+    });
+
+    it('should handle roadmap view with nodes having parent relationships', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Parent Node',
+            description: 'Parent',
+            node_type: 'default',
+            position_x: 100,
+            position_y: 100,
+            parent_node_key: null,
+            data_json: null,
+          },
+          {
+            node_key: 'node-2',
+            name: 'Child Node 1',
+            description: 'Child 1',
+            node_type: 'default',
+            position_x: 200,
+            position_y: 200,
+            parent_node_key: 'node-1',
+            data_json: null,
+          },
+          {
+            node_key: 'node-3',
+            name: 'Child Node 2',
+            description: 'Child 2',
+            node_type: 'default',
+            position_x: 200,
+            position_y: 300,
+            parent_node_key: 'node-1',
+            data_json: null,
+          },
+        ],
+        edges: [
+          {
+            edge_key: 'edge-1',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: null,
+            target_handle: null,
+            edge_type: 'default',
+            data_json: null,
+          },
+          {
+            edge_key: 'edge-2',
+            source_node_key: 'node-1',
+            target_node_key: 'node-3',
+            source_handle: null,
+            target_handle: null,
+            edge_type: 'default',
+            data_json: null,
+          },
+        ],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        const parentNode = result.data.nodes.find((n) => n.parent_node_key === null);
+        const childNodes = result.data.nodes.filter((n) => n.parent_node_key === 'node-1');
+
+        expect(parentNode).toBeDefined();
+        expect(parentNode?.node_key).toBe('node-1');
+        expect(childNodes).toHaveLength(2);
+        expect(result.data.edges).toHaveLength(2);
+      }
+    });
+
+    it('should handle roadmap view with different node types', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Start Node',
+            description: 'Start',
+            node_type: 'start',
+            position_x: 0,
+            position_y: 0,
+            parent_node_key: null,
+            data_json: null,
+          },
+          {
+            node_key: 'node-2',
+            name: 'Process Node',
+            description: 'Process',
+            node_type: 'process',
+            position_x: 100,
+            position_y: 100,
+            parent_node_key: null,
+            data_json: null,
+          },
+          {
+            node_key: 'node-3',
+            name: 'End Node',
+            description: 'End',
+            node_type: 'end',
+            position_x: 200,
+            position_y: 200,
+            parent_node_key: null,
+            data_json: null,
+          },
+        ],
+        edges: [],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        const nodeTypes = result.data.nodes.map((n) => n.node_type);
+        expect(nodeTypes).toContain('start');
+        expect(nodeTypes).toContain('process');
+        expect(nodeTypes).toContain('end');
+      }
+    });
+
+    it('should handle roadmap view with different edge types', async () => {
+      const mockResponse = createMockRoadmapViewSuccess({
+        nodes: [
+          {
+            node_key: 'node-1',
+            name: 'Node 1',
+            description: 'Node 1',
+            node_type: 'default',
+            position_x: 0,
+            position_y: 0,
+            parent_node_key: null,
+            data_json: null,
+          },
+          {
+            node_key: 'node-2',
+            name: 'Node 2',
+            description: 'Node 2',
+            node_type: 'default',
+            position_x: 100,
+            position_y: 100,
+            parent_node_key: null,
+            data_json: null,
+          },
+        ],
+        edges: [
+          {
+            edge_key: 'edge-1',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: 'output',
+            target_handle: 'input',
+            edge_type: 'smoothstep',
+            data_json: { animated: true },
+          },
+          {
+            edge_key: 'edge-2',
+            source_node_key: 'node-1',
+            target_node_key: 'node-2',
+            source_handle: 'output-2',
+            target_handle: 'input-2',
+            edge_type: 'straight',
+            data_json: null,
+          },
+        ],
+      });
+      vi.mocked(apiService.get).mockResolvedValue(mockResponse);
+
+      const result = await roadmapService.getRoadmapView(1);
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.edges[0]?.edge_type).toBe('smoothstep');
+        expect(result.data.edges[0]?.data_json).toEqual({ animated: true });
+        expect(result.data.edges[1]?.edge_type).toBe('straight');
+        expect(result.data.edges[1]?.source_handle).toBe('output-2');
+        expect(result.data.edges[1]?.target_handle).toBe('input-2');
+      }
     });
   });
 });
