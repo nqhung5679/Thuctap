@@ -8,4 +8,5 @@ export { LoginPage } from './LoginPage';
 export { RegisterPage } from './RegisterPage';
 export { DashboardPage } from './DashboardPage';
 export { RoadmapListPage } from './RoadmapListPage';
+export { RoadmapViewPage } from './RoadmapViewPage';
 export { ChangePasswordPage } from './ChangePasswordPage';
