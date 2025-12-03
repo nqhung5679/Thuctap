@@ -11,10 +11,11 @@ import {
   ROADMAP_EDGE_TYPE_SMOOTHSTEP,
   ROADMAP_NODE_KIND_PARENT,
   ROADMAP_NODE_KIND_CHILD,
+  ROADMAP_EDGE_KIND_SAME_LEVEL,
+  ROADMAP_EDGE_KIND_PARENT_CHILD,
   type RoadmapFlowNodeKind,
+  type RoadmapFlowEdgeKind,
 } from '../constants/roadmapViewStyles'
-
-export type RoadmapFlowEdgeKind = 'same-level' | 'parent-child'
 
 export type RoadmapFlowNodeData = {
   label: string
@@ -31,6 +32,8 @@ export type RoadmapFlowEdgeData = {
   edgeKind: RoadmapFlowEdgeKind
   rawDataJson: Record<string, unknown> | null
 }
+
+export type { RoadmapFlowEdgeKind }
 
 export interface RoadmapFlowModel {
   nodes: Node<RoadmapFlowNodeData>[]
@@ -84,8 +87,8 @@ function mapApiEdgesToFlowEdges(
     const sourceKind = nodeKindByKey.get(apiEdge.source_node_key) ?? ROADMAP_NODE_KIND_CHILD
     const targetKind = nodeKindByKey.get(apiEdge.target_node_key) ?? ROADMAP_NODE_KIND_CHILD
     const edgeKind: RoadmapFlowEdgeKind =
-      sourceKind === targetKind ? 'same-level' : 'parent-child'
-    const isParentChild = edgeKind === 'parent-child'
+      sourceKind === targetKind ? ROADMAP_EDGE_KIND_SAME_LEVEL : ROADMAP_EDGE_KIND_PARENT_CHILD
+    const isParentChild = edgeKind === ROADMAP_EDGE_KIND_PARENT_CHILD
 
     return {
       id: apiEdge.edge_key,
