@@ -18,12 +18,15 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
   const { data } = props
 
   const { minWidth, maxWidth, minHeight } = getNodeSize(data.nodeKind)
-  const { backgroundColor, textColor } = getNodeColors(data.nodeKind)
+  const defaultColors = getNodeColors(data.nodeKind)
+  const styleData = (data.rawDataJson ?? {}) as Record<string, any>
+  const backgroundColor = styleData.bg ?? defaultColors.backgroundColor
+  const textColor = styleData.text ?? defaultColors.textColor
+  const borderRadius = styleData.radius ?? 8
 
   const iconName = data.rawDataJson?.icon as string | undefined
   const IconComponent = getIconComponent(iconName)
   const hasIcon = Boolean(IconComponent)
-  const hasDescription = Boolean(data.description)
 
   return (
     <div
@@ -31,7 +34,6 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         'view-node',
         `view-node--${data.nodeKind}`,
         hasIcon && 'view-node--with-icon',
-        hasDescription && 'view-node--with-description',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -42,6 +44,7 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         fontFamily: ROADMAP_NODE_FONT_FAMILY,
         backgroundColor,
         color: textColor,
+        borderRadius: `${borderRadius}px`,
       }}
     >
       <Handle type="target" position={Position.Top} />
@@ -59,11 +62,6 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
               ? ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.PARENT
               : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
         </div>
-        {hasDescription && (
-          <div className="view-node-description">
-            {data.description}
-          </div>
-        )}
       </div>
 
       <Handle type="source" position={Position.Bottom} />
