@@ -35,6 +35,9 @@ export const API_ENDPOINTS = {
   CATEGORY: {
     LIST: '/api/categories',
   },
+  UPLOAD: {
+    UPLOAD: '/api/upload/:bucket',
+  },
 } as const
 
 // Route paths

@@ -7,6 +7,8 @@ import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined, ReloadO
 
 import type { Roadmap, Category } from '../types'
 import { getRoadmaps, getCategories } from '../services'
+import { getTags } from '@/features/tag/services'
+import type { Tag as TagType } from '@/features/tag/types'
 import { useFormError } from '@/shared/hooks'
 import { CATEGORY_COLORS } from '../constants'
 import { ROUTES } from '@/shared/constants'
@@ -36,6 +38,7 @@ function RoadmapList(): React.ReactElement {
 
   const [roadmaps, setRoadmaps] = useState<Roadmap[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [availableTags, setAvailableTags] = useState<TagType[]>([])
 
   // Category colors mapping - fallback to default colors if not found
   const categoryColors: Record<string, string> = {
@@ -126,26 +129,35 @@ function RoadmapList(): React.ReactElement {
     }
   }, [])
 
-  // Load roadmaps và categories khi component mount
+  // Load tags from API
+  const loadTags = useCallback(async () => {
+    try {
+      const tagsResponse = await getTags()
+      if (tagsResponse.success && tagsResponse.data) {
+        setAvailableTags(tagsResponse.data)
+      } else {
+        console.error('Failed to fetch tags:', tagsResponse.error)
+        setAvailableTags([])
+      }
+    } catch (err) {
+      console.error('Error loading tags:', err)
+      setAvailableTags([])
+    }
+  }, [])
+
+  // Load roadmaps, categories và tags khi component mount
   useEffect(() => {
     loadRoadmaps()
     loadCategories()
+    loadTags()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Chỉ chạy một lần khi mount
 
   
-  // Get all unique tags from roadmaps
+  // Get all tags from API (use tag names for display)
   const allTags = useMemo(() => {
-    const tags = new Set<string>()
-    roadmaps.forEach((roadmap) => {
-      roadmap.tags?.forEach((tag) => {
-        if (tag.name) {
-          tags.add(tag.name)
-        }
-      })
-    })
-    return Array.from(tags).sort()
-  }, [roadmaps])
+    return availableTags.map(tag => tag.name).sort()
+  }, [availableTags])
 
   // Filter roadmaps client-side với searchText, category và tags
   // Tags: Logic OR - roadmap chỉ cần có 1 trong các tags đã chọn là sẽ hiển thị

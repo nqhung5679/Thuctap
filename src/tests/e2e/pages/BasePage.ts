@@ -145,10 +145,11 @@ export abstract class BasePage {
 
   /**
    * Wait for a specific timeout
+   * Uses Promise-based approach instead of deprecated waitForTimeout
    * @param ms - Milliseconds to wait
    */
   async wait(ms: number): Promise<void> {
-    await this.page.waitForTimeout(ms);
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   /**
