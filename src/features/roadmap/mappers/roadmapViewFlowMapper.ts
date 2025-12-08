@@ -90,17 +90,42 @@ function mapApiEdgesToFlowEdges(
       sourceKind === targetKind ? ROADMAP_EDGE_KIND_SAME_LEVEL : ROADMAP_EDGE_KIND_PARENT_CHILD
     const isParentChild = edgeKind === ROADMAP_EDGE_KIND_PARENT_CHILD
 
+    // Read edge styles from data_json
+    const styleData = (apiEdge.data_json ?? {}) as Record<string, any>
+    
+    // Stroke color from data_json or default
+    const strokeColor = styleData.strokeColor ?? styleData.color ?? ROADMAP_EDGE_COLOR
+    
+    // Stroke width (thickness)
+    const strokeWidth = styleData.thickness ?? styleData.strokeWidth ?? 1
+    
+    // Opacity (0-1 or 0-100)
+    const opacity = styleData.opacity !== undefined 
+      ? (styleData.opacity > 1 ? styleData.opacity / 100 : styleData.opacity)
+      : 1
+    
+    // Pattern (solid or dashed)
+    const pattern = styleData.pattern ?? (isParentChild ? 'dashed' : 'solid')
+    const isDashed = pattern === 'dashed' || pattern === 'Dashed'
+    
+    // Build stroke style
+    const strokeStyle: Record<string, string | number> = {
+      stroke: strokeColor,
+      strokeWidth: `${strokeWidth}px`,
+      opacity,
+      ...(isDashed || isParentChild
+        ? { strokeDasharray: styleData.strokeDasharray ?? ROADMAP_EDGE_DASHARRAY_PARENT_CHILD }
+        : {}),
+    }
+
     return {
       id: apiEdge.edge_key,
       source: apiEdge.source_node_key,
       target: apiEdge.target_node_key,
-      type: ROADMAP_EDGE_TYPE_SMOOTHSTEP,
-      style: {
-        stroke: ROADMAP_EDGE_COLOR,
-        ...(isParentChild
-          ? { strokeDasharray: ROADMAP_EDGE_DASHARRAY_PARENT_CHILD }
-          : {}),
-      },
+      sourceHandle: apiEdge.source_handle ?? undefined,
+      targetHandle: apiEdge.target_handle ?? undefined,
+      type: apiEdge.edge_type ?? ROADMAP_EDGE_TYPE_SMOOTHSTEP,
+      style: strokeStyle,
       data: {
         edgeType: apiEdge.edge_type ?? ROADMAP_EDGE_TYPE_SMOOTHSTEP,
         edgeKind,

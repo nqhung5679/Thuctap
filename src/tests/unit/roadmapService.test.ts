@@ -736,7 +736,7 @@ describe('roadmapService - Unit Tests', () => {
 
       await roadmapService.getRoadmapView(1);
 
-      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/1');
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/1/builder');
     });
 
     it('should return roadmap view data on successful API call', async () => {
@@ -900,8 +900,8 @@ describe('roadmapService - Unit Tests', () => {
       const result1 = await roadmapService.getRoadmapView(1);
       const result2 = await roadmapService.getRoadmapView(2);
 
-      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/1');
-      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/builder/2');
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/1/builder');
+      expect(apiService.get).toHaveBeenCalledWith('/api/roadmaps/2/builder');
 
       if (result1.success && result2.success) {
         expect(result1.data.id).toBe(1);

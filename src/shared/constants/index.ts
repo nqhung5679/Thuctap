@@ -22,7 +22,7 @@ export const API_ENDPOINTS = {
     GET_BY_ID: '/api/roadmaps/:id',
     GET_JSON: '/api/roadmaps/:id/json',
     BUILDER: {
-      GET: '/api/roadmaps/builder/:id',
+      GET: '/api/roadmaps/:id/builder',
     },
   },
   TAG: {

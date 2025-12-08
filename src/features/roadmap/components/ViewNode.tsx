@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import type { CSSProperties } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import type {
   RoadmapFlowNodeData,
@@ -20,13 +21,73 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
   const { minWidth, maxWidth, minHeight } = getNodeSize(data.nodeKind)
   const defaultColors = getNodeColors(data.nodeKind)
   const styleData = (data.rawDataJson ?? {}) as Record<string, any>
-  const backgroundColor = styleData.bg ?? defaultColors.backgroundColor
-  const textColor = styleData.text ?? defaultColors.textColor
+  
+  // Appearance
+  const backgroundColor = styleData.bg ?? styleData.fillColor ?? defaultColors.backgroundColor
+  const textColor = styleData.text ?? styleData.fontColor ?? defaultColors.textColor
   const borderRadius = styleData.radius ?? 8
-
+  
+  // Dimensions
+  const width = styleData.width ?? undefined
+  const height = styleData.height ?? undefined
+  
+  // Border
+  const borderColor = styleData.borderColor ?? styleData.border?.color
+  const borderWidth = styleData.borderWidth ?? styleData.border?.width ?? 0
+  const borderStyle = styleData.borderStyle ?? styleData.border?.style ?? 'solid'
+  
+  // Typography
+  const fontFamily = styleData.fontFamily ?? ROADMAP_NODE_FONT_FAMILY
+  const fontSize = styleData.fontSize ?? styleData.font?.size
+  const fontWeight = styleData.fontWeight ?? (styleData.font?.bold ? 'bold' : 'normal')
+  const fontStyle = styleData.fontStyle ?? (styleData.font?.italic ? 'italic' : 'normal')
+  
+  // Shadow
+  const enableShadow = styleData.enableShadow ?? styleData.shadow?.enable ?? false
+  const shadowColor = styleData.shadowColor ?? styleData.shadow?.color ?? 'rgba(0, 0, 0, 0.1)'
+  const shadowBlur = styleData.shadowBlur ?? styleData.shadow?.blur ?? 4
+  const shadowOffsetX = styleData.shadowOffsetX ?? styleData.shadow?.offsetX ?? 0
+  const shadowOffsetY = styleData.shadowOffsetY ?? styleData.shadow?.offsetY ?? 2
+  
   const iconName = data.rawDataJson?.icon as string | undefined
   const IconComponent = getIconComponent(iconName)
   const hasIcon = Boolean(IconComponent)
+  
+  // Build border style string
+  const borderStyleString = borderWidth > 0 
+    ? `${borderWidth}px ${borderStyle} ${borderColor || 'transparent'}`
+    : 'none'
+  
+  // Build shadow style string
+  const shadowStyleString = enableShadow
+    ? `${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${shadowColor}`
+    : 'none'
+
+  // Handle style - hard coded to match BE builder exactly
+  const getHandleStyle = (position: Position): CSSProperties => {
+    const commonStyle: CSSProperties = {
+      width: 10,
+      height: 10,
+      zIndex: 10,
+      position: 'absolute',
+      borderRadius: '50%',
+      background: '#fff',
+      border: '1px solid #777',
+    }
+
+    switch (position) {
+      case Position.Top:
+        return { ...commonStyle, top: 0, left: '50%', transform: 'translate(-50%, -50%)' }
+      case Position.Bottom:
+        return { ...commonStyle, bottom: 0, left: '50%', transform: 'translate(-50%, 50%)' }
+      case Position.Left:
+        return { ...commonStyle, left: 0, top: '50%', transform: 'translate(-50%, -50%)' }
+      case Position.Right:
+        return { ...commonStyle, right: 0, top: '50%', transform: 'translate(50%, -50%)' }
+      default:
+        return commonStyle
+    }
+  }
 
   return (
     <div
@@ -38,16 +99,37 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         .filter(Boolean)
         .join(' ')}
       style={{
-        minWidth,
-        maxWidth,
-        minHeight,
-        fontFamily: ROADMAP_NODE_FONT_FAMILY,
+        ...(width && { width: `${width}px` }),
+        ...(height && { height: `${height}px` }),
+        minWidth: width ? undefined : minWidth,
+        maxWidth: width ? undefined : maxWidth,
+        minHeight: height ? undefined : minHeight,
+        fontFamily,
+        ...(fontSize && { fontSize: `${fontSize}px` }),
+        fontWeight,
+        fontStyle,
         backgroundColor,
         color: textColor,
         borderRadius: `${borderRadius}px`,
+        border: borderStyleString,
+        boxShadow: shadowStyleString,
       }}
     >
-      <Handle type="target" position={Position.Top} />
+      {/* Top handle - both target and source with same ID */}
+      <Handle type="target" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
+      <Handle type="source" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
+
+      {/* Right handle - both target and source with same ID */}
+      <Handle type="target" position={Position.Right} id="right" style={getHandleStyle(Position.Right)} />
+      <Handle type="source" position={Position.Right} id="right" style={getHandleStyle(Position.Right)} />
+
+      {/* Bottom handle - both target and source with same ID */}
+      <Handle type="target" position={Position.Bottom} id="bottom" style={getHandleStyle(Position.Bottom)} />
+      <Handle type="source" position={Position.Bottom} id="bottom" style={getHandleStyle(Position.Bottom)} />
+
+      {/* Left handle - both target and source with same ID */}
+      <Handle type="target" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
+      <Handle type="source" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
 
       <div className="view-node-content">
         {hasIcon && IconComponent && (
@@ -63,8 +145,6 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
               : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
         </div>
       </div>
-
-      <Handle type="source" position={Position.Bottom} />
     </div>
   )
 })
