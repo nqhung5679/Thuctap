@@ -61,7 +61,7 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
         /exist|duplicate/i.test(rawMessage);
 
       if (isDuplicateEmail) {
-        setError('Email address already registered');
+        setError('Email already in use. Did you forget your password?');
       } else {
         const displayMessage = (rawMessage && !rawMessage.includes('HTTP')) 
           ? rawMessage 
@@ -83,12 +83,13 @@ function RegisterForm({ onSuccess, onError, onSwitchToLogin }: Props) {
           <Text type="secondary">Create a new account to get started</Text>
         </div>
 
-        {/* Alert Banner hiển thị lỗi - Đã bỏ dấu 'x' (closable) */}
         {error && (
           <Alert
             message={error}
             type="error"
             showIcon
+            closable
+            onClose={() => setError('')}
             className="register-error-alert"
             style={{ marginBottom: '10px' }}
           />
