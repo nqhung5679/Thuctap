@@ -40,7 +40,7 @@ export function RoadmapFlowView({
   const [internalEdges, setInternalEdges, onEdgesChange] =
     useEdgesState<RFEdge>(edges)
 
-  const [selectedNode, setSelectedNode] = useState<RoadmapFlowNodeData | null>(null)
+  const [selectedNode, setSelectedNode] = useState<RFNode | null>(null)
 
   useEffect(() => {
     setInternalNodes(nodes)
@@ -51,7 +51,7 @@ export function RoadmapFlowView({
   }, [edges, setInternalEdges])
 
   const handleNodeClick = (_event: React.MouseEvent, node: RFNode) => {
-    setSelectedNode(node.data)
+    setSelectedNode(node)
   }
 
   const handleCloseModal = () => {

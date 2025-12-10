@@ -151,4 +151,107 @@ export type RoadmapViewApiResponse =
   | RoadmapViewApiSuccessResponse
   | RoadmapViewApiErrorResponse
 
+// Assessment Types
+export interface AssessmentMetadata {
+  duration: number // Thời gian làm bài (phút)
+  questionCount: number // Số lượng câu hỏi
+  questionTypes: string[] // Dạng câu hỏi (ví dụ: ['Multiple Choice', 'True/False'])
+  difficulty?: string // Độ khó
+  passingScore?: number // Điểm đạt
+}
+
+export interface AssessmentHistory {
+  highestScore?: number // Điểm số cao nhất
+  lastAttemptDate?: string // Ngày làm bài gần nhất
+  attemptCount?: number // Số lần đã làm
+}
+
+export interface AssessmentInfo {
+  id: number
+  title: string // Tiêu đề bài kiểm tra
+  metadata: AssessmentMetadata
+  instructions: string[] // Hướng dẫn & Quy định
+  importantNotes: string[] // Các lưu ý quan trọng
+  history?: AssessmentHistory // Lịch sử (nếu có)
+}
+
+// Assessment Question Types
+export type QuestionType = 
+  | 'single_choice' // Single choice (radio button)
+  | 'multiple_choice' // Multiple choice (checkbox)
+  | 'true_false' // True/False (radio button)
+  | 'fill_blank' // Fill in the blank (input)
+  | 'essay' // Essay (textarea)
+
+export interface QuestionOption {
+  id: string
+  text: string
+  isCorrect?: boolean
+}
+
+export interface AssessmentQuestion {
+  id: string
+  questionNumber: number
+  type: QuestionType
+  question: string
+  options?: QuestionOption[] // Cho multiple choice và true/false
+  correctAnswer?: string | string[] // Đáp án đúng (cho fill blank hoặc essay)
+  points: number // Điểm số của câu hỏi
+  explanation?: string // Giải thích đáp án (sau khi nộp bài)
+}
+
+export interface AssessmentAnswer {
+  questionId: string
+  answer: string | string[] // Câu trả lời của người dùng
+  isCorrect?: boolean // Được set sau khi chấm bài
+}
+
+export interface AssessmentSession {
+  assessmentId: number
+  questions: AssessmentQuestion[]
+  answers: AssessmentAnswer[]
+  startTime: Date
+  endTime?: Date
+  timeRemaining: number // Thời gian còn lại (giây)
+  currentQuestionIndex: number
+}
+
+export interface AssessmentResult {
+  assessmentId: number
+  score: number
+  totalPoints: number
+  percentage: number
+  passed: boolean
+  timeSpent: number // Thời gian làm bài (giây)
+  answers: AssessmentAnswer[]
+  completedAt: Date
+}
+
+// API Response Types for Assessment Overview
+export interface AssessmentOverviewApiAssessment {
+  id: number
+  name: string
+  description: string
+  assessment_type: string
+  duration: number // Thời gian làm bài (phút)
+  max_score: number
+  passed_score: number
+}
+
+export interface AssessmentOverviewApiStats {
+  total_sessions: number
+  pass_rate: number
+}
+
+export interface AssessmentOverviewApiData {
+  assessment: AssessmentOverviewApiAssessment
+  questions_count: number
+  stats: AssessmentOverviewApiStats
+}
+
+export interface AssessmentOverviewApiResponse {
+  success: true
+  data: AssessmentOverviewApiData
+  error: string | null
+}
 

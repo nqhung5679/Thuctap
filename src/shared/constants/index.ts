@@ -38,6 +38,9 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     UPLOAD: '/api/upload/:bucket',
   },
+  ASSESSMENT: {
+    OVERVIEW: '/api/assessments/:id/overview',
+  },
 } as const
 
 // Route paths
@@ -53,6 +56,7 @@ export const ROUTES = {
     SUPPORT: '/user/support',
     ROADMAP_VIEW: '/user/roadmap/:id',
     TAGS: '/user/tags',
+    ASSESSMENT_PAGE: '/user/assessment/:id',
   },
   // Legacy routes (for backward compatibility)
   DASHBOARD: '/user/dashboard',
