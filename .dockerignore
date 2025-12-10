@@ -1,68 +1,64 @@
-# Dependencies
+# --- 1. Dependencies & Logs (Quan trọng nhất để Build nhanh) ---
+# Bắt buộc loại bỏ để Docker tự cài module theo OS của nó (Linux)
 node_modules
-**/node_modules
+.npm
+.yarn
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+lerna-debug.log*
 
-# Build outputs
+# --- 2. Build Outputs (Tránh copy file build cũ ở máy thật vào) ---
 dist
 build
-.cache
-.next
 out
+.next
+.cache
+coverage
 *.tsbuildinfo
 
-# Environment files
+# --- 3. Environment & Security (BẢO MẬT TUYỆT ĐỐI) ---
+# Không bao giờ copy file chứa key thật vào image
 .env
-.env.*
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Ngoại lệ: Giữ lại file ví dụ để tham khảo cấu trúc
 !.env.example
 
-# Git
+# --- 4. Version Control ---
 .git
 .gitignore
 .gitattributes
+.github
+.gitlab-ci.yml
+.circleci
 
-# IDE
+# --- 5. IDE & System Junk (Rác hệ thống) ---
 .vscode
 .idea
 *.swp
 *.swo
 *~
+.DS_Store
+Thumbs.db
 
-# Testing
-coverage
-.nyc_output
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
-
-# Documentation
-*.md
-!README.md
-docs
-
-# CI/CD
-.gitlab-ci.yml
-.github
-.circleci
-
-# Docker
-.dockerignore
+# --- 6. Docker Metadata ---
 Dockerfile*
 docker-compose*.yml
+.dockerignore
 .docker
 
-# Misc
-.DS_Store
-.eslintcache
+# --- 7. Documentation & Misc ---
+# Thường không cần docs trong Production Image
+docs
+README.md
+CHANGELOG.md
+LICENSE
 *.log
-.tmp
-.tmp*
-
-node_modules
-dist
-build
-.git
+.eslintcache
+.prettierignore
+.prettierrc
