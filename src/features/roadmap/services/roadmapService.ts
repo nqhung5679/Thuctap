@@ -162,8 +162,22 @@ export async function getRoadmapJson(id: number): Promise<any> {
 export async function getRoadmapView(
   id: number
 ): Promise<RoadmapViewApiResponse> {
-  const url = API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', id.toString())
-  const response = await get<RoadmapViewApiResponse>(url)
-  return response
+  try {
+    const url = API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', id.toString())
+    const response = await get<RoadmapViewApiResponse>(url)
+    return response
+  } catch (error: unknown) {
+    // Handle 404 and other errors gracefully
+    const httpError = error as { response?: { status?: number; data?: unknown } }
+    if (httpError?.response?.status === 404) {
+      return {
+        success: false,
+        data: null,
+        message: 'Roadmap builder data not found',
+      } as RoadmapViewApiResponse
+    }
+    // Re-throw other errors
+    throw error
+  }
 }
 

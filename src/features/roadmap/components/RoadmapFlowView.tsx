@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   ReactFlow,
-  Background,
   Controls,
-  MiniMap,
   useNodesState,
   useEdgesState,
   type Node,
@@ -76,13 +74,12 @@ export function RoadmapFlowView({
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={true}
-          panOnDrag={true}
-          zoomOnScroll={true}
-          zoomOnPinch={true}
+          panOnDrag={false}
+          zoomOnScroll={false}
+          zoomOnPinch={false}
+          panOnScroll={false}
         >
-          <Background />
           <Controls />
-          <MiniMap position="bottom-left" />
         </ReactFlow>
       </div>
       <NodeDetailModal node={selectedNode} onClose={handleCloseModal} />

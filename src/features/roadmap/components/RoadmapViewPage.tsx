@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
-import { Spin, Alert } from 'antd'
+import { Spin, Alert, Empty } from 'antd'
 
 import { getRoadmapView } from '../services'
 import type { RoadmapViewApiResponse } from '../types'
@@ -44,6 +44,17 @@ export default function RoadmapViewPage(): React.ReactElement {
         const response: RoadmapViewApiResponse = await getRoadmapView(roadmapId)
 
         if (!response.success || !response.data) {
+          // Nếu không có builder data (404), hiển thị thông báo thân thiện thay vì lỗi
+          const isNotFound = response.success === false && 
+            (response.message?.toLowerCase().includes('not found') || 
+             response.message?.toLowerCase().includes('builder data'))
+          
+          if (isNotFound) {
+            // Set flowModel null để hiển thị thông báo "Nội dung hiện đang phát triển"
+            setFlowModel(null)
+            return
+          }
+          
           const errorMessage =
             response.success === false
               ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
@@ -95,11 +106,18 @@ export default function RoadmapViewPage(): React.ReactElement {
   if (!flowModel || flowModel.nodes.length === 0) {
     return (
       <div className="roadmap-view-container">
-        <Alert
-          message={ROADMAP_MESSAGES.NO_DATA_TITLE}
-          description={ROADMAP_MESSAGES.NO_DATA_DESCRIPTION}
-          type="info"
-          showIcon
+        <Empty
+          description={
+            <div>
+              <div style={{ fontSize: '16px', fontWeight: 500, marginBottom: '8px' }}>
+                {ROADMAP_MESSAGES.NO_DATA_TITLE}
+              </div>
+              <div style={{ fontSize: '14px', color: '#8c8c8c' }}>
+                {ROADMAP_MESSAGES.NO_DATA_DESCRIPTION}
+              </div>
+            </div>
+          }
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
         />
       </div>
     )

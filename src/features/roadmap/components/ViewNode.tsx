@@ -1,6 +1,6 @@
 import { memo } from 'react'
-import type { CSSProperties } from 'react'
-import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
+import { Handle, Position } from '@xyflow/react'
+import type { NodeProps, Node } from '@xyflow/react'
 import type {
   RoadmapFlowNodeData,
 } from '../mappers/roadmapViewFlowMapper'
@@ -63,27 +63,34 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
     ? `${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${shadowColor}`
     : 'none'
 
-  // Handle style - hard coded to match BE builder exactly
-  const getHandleStyle = (position: Position): CSSProperties => {
-    const commonStyle: CSSProperties = {
+  // Handle style - hidden in view mode but needed for edges to connect
+  // Positioned on the edge of the node, not outside
+  const getHandleStyle = (position: Position) => {
+    const commonStyle = {
       width: 10,
       height: 10,
       zIndex: 10,
-      position: 'absolute',
+      position: 'absolute' as const,
       borderRadius: '50%',
       background: '#fff',
       border: '1px solid #777',
+      opacity: 0, // Hidden but still functional for edges
+      pointerEvents: 'none' as const,
     }
 
     switch (position) {
       case Position.Top:
-        return { ...commonStyle, top: 0, left: '50%', transform: 'translate(-50%, -50%)' }
+        // Position on top edge, centered horizontally
+        return { ...commonStyle, top: 0, left: '50%', transform: 'translate(-50%, 0)' }
       case Position.Bottom:
-        return { ...commonStyle, bottom: 0, left: '50%', transform: 'translate(-50%, 50%)' }
+        // Position on bottom edge, centered horizontally
+        return { ...commonStyle, bottom: 0, left: '50%', transform: 'translate(-50%, 0)' }
       case Position.Left:
-        return { ...commonStyle, left: 0, top: '50%', transform: 'translate(-50%, -50%)' }
+        // Position on left edge, centered vertically
+        return { ...commonStyle, left: 0, top: '50%', transform: 'translate(0, -50%)' }
       case Position.Right:
-        return { ...commonStyle, right: 0, top: '50%', transform: 'translate(50%, -50%)' }
+        // Position on right edge, centered vertically
+        return { ...commonStyle, right: 0, top: '50%', transform: 'translate(0, -50%)' }
       default:
         return commonStyle
     }
@@ -114,23 +121,17 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         border: borderStyleString,
         boxShadow: shadowStyleString,
       }}
-    >
-      {/* Top handle - both target and source with same ID */}
+      >
+      {/* Handles hidden but present for edges to connect */}
       <Handle type="target" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
       <Handle type="source" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
-
-      {/* Right handle - both target and source with same ID */}
       <Handle type="target" position={Position.Right} id="right" style={getHandleStyle(Position.Right)} />
       <Handle type="source" position={Position.Right} id="right" style={getHandleStyle(Position.Right)} />
-
-      {/* Bottom handle - both target and source with same ID */}
       <Handle type="target" position={Position.Bottom} id="bottom" style={getHandleStyle(Position.Bottom)} />
       <Handle type="source" position={Position.Bottom} id="bottom" style={getHandleStyle(Position.Bottom)} />
-
-      {/* Left handle - both target and source with same ID */}
       <Handle type="target" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
       <Handle type="source" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
-
+      
       <div className="view-node-content">
         {hasIcon && IconComponent && (
           <div className="view-node-icon" title={iconName || ''}>
