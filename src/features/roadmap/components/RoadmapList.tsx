@@ -18,6 +18,9 @@ import './RoadmapList.css'
 
 const { Option } = Select
 
+// Default roadmap image placeholder
+const DEFAULT_ROADMAP_IMAGE = '/it-logo-design-concept-4_392149-5.avif'
+
 /**
  * RoadmapList Component
  * Displays list of roadmaps with search and filter functionality
@@ -350,32 +353,20 @@ function RoadmapList(): React.ReactElement {
         onClick={() => handleRoadmapClick(roadmap.id)}
         variant="outlined"
         cover={
-          roadmap.avatar_url ? (
-            <div className="roadmap-card-visual">
-              <img
-                src={normalizeImageUrl(roadmap.avatar_url)}
-                alt={roadmap.name}
-                className="roadmap-card-image"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement
-                  target.style.display = 'none'
-                }}
-              />
-              <div className="roadmap-card-overlay">
-                <Tag
-                  className="roadmap-category-tag"
-                  style={{ '--category-color': categoryColor } as React.CSSProperties}
-                >
-                  {categoryName}
-                </Tag>
-              </div>
-            </div>
-          ) : undefined
-        }
-      >
-        <div className="roadmap-card-content">
-          {!roadmap.avatar_url && (
-            <div className="roadmap-card-category-top">
+          <div className="roadmap-card-visual">
+            <img
+              src={roadmap.avatar_url ? normalizeImageUrl(roadmap.avatar_url) : DEFAULT_ROADMAP_IMAGE}
+              alt={roadmap.name}
+              className="roadmap-card-image"
+              onError={(e) => {
+                const target = e.target as HTMLImageElement
+                // Fallback to default image if custom image fails to load
+                if (target.src !== DEFAULT_ROADMAP_IMAGE) {
+                  target.src = DEFAULT_ROADMAP_IMAGE
+                }
+              }}
+            />
+            <div className="roadmap-card-overlay">
               <Tag
                 className="roadmap-category-tag"
                 style={{ '--category-color': categoryColor } as React.CSSProperties}
@@ -383,7 +374,10 @@ function RoadmapList(): React.ReactElement {
                 {categoryName}
               </Tag>
             </div>
-          )}
+          </div>
+        }
+      >
+        <div className="roadmap-card-content">
           <div className="roadmap-card-footer">
             <div className="roadmap-card-title">{roadmap.name}</div>
             {roadmap.description && (
