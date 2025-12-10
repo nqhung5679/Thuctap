@@ -1,68 +1,59 @@
-# Dependencies
+# --- 1. Dependencies & Logs ---
 node_modules
-**/node_modules
+.npm
+.yarn
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+lerna-debug.log*
 
-# Build outputs
+# --- 2. Build Outputs ---
 dist
 build
-.cache
-.next
 out
+.next
+.cache
+coverage
 *.tsbuildinfo
 
-# Environment files
+# --- 3. Environment & Security ---
 .env
-.env.*
+.env.local
+.env.*.local
+*.pem
+*.key
 !.env.example
 
-# Git
+# --- 4. Version Control ---
 .git
 .gitignore
 .gitattributes
+.github
+.gitlab-ci.yml
+.circleci
 
-# IDE
+# --- 5. IDE & System Junk ---
 .vscode
 .idea
 *.swp
 *.swo
 *~
+.DS_Store
+Thumbs.db
 
-# Testing
-coverage
-.nyc_output
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
-
-# Documentation
-*.md
-!README.md
-docs
-
-# CI/CD
-.gitlab-ci.yml
-.github
-.circleci
-
-# Docker
-.dockerignore
+# --- 6. Docker Metadata ---
 Dockerfile*
 docker-compose*.yml
+.dockerignore
 .docker
 
-# Misc
-.DS_Store
-.eslintcache
+# --- 7. Documentation & Misc ---
+docs
+README.md
+CHANGELOG.md
+LICENSE
 *.log
-.tmp
-.tmp*
-
-node_modules
-dist
-build
-.git
+.eslintcache
+.prettierignore
+.prettierrc
