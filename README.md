@@ -1,42 +1,29 @@
 ## Docker
 
-### Build image:
+### Yêu cầu:
+- Docker và Docker Compose đã được cài đặt
+- Network `roadmap_network_dev` đã được tạo
+
+### Chạy:
 
 ```bash
-docker build -t roadmap-fe:latest .
+docker compose up -d          # Build và chạy
+docker compose logs -f         # Xem logs
+docker compose down            # Dừng
+docker compose build --no-cache # Rebuild
 ```
+Docker Compose sẽ tự động:
+- Build image từ Dockerfile
+- Mount volume để hot reload hoạt động
+- Sử dụng watch mode để sync file changes
+- Expose port 5173 (hoặc port được cấu hình trong `.env`)
+Truy cập: `http://localhost:5173`
 
-### Chạy container với hot reload:
+### Biến môi trường (`.env`):
 
-```bash
-docker run -d \
-  --name roadmap-fe \
-  -p 5173:5173 \
-  -v D:\Roadmap-Test\roadmap-fe:/app \
-  -v roadmap-fe-node_modules:/app/node_modules \
-  -e CHOKIDAR_USEPOLLING=true \
-  -e WATCHPACK_POLLING=true \
-  roadmap-fe:latest
+```env
+VITE_PORT=5173
+VITE_API_BASE_URL=http://localhost:8386
+VITE_API_URL=http://localhost:8386/api
+NETWORK_NAME=roadmap_network_dev
 ```
-
-**Lưu ý:** Thay `D:\Roadmap_Test\rm-fe` bằng đường dẫn thực tế của dự án trên máy bạn.
-
-Sau đó mở `http://localhost:5173`.
-
-### Các lệnh quản lý:
-
-```bash
-# Xem logs
-docker logs -f roadmap-fe
-
-# Dừng container
-docker stop roadmap-fe
-
-# Khởi động lại container
-docker start roadmap-fe
-
-# Xóa container
-docker rm roadmap-fe
-```
-
-Biến môi trường: tạo file `.env` với các biến `VITE_*` và thêm vào lệnh `docker run` với `-e` nếu cần.

@@ -107,6 +107,7 @@ export interface RoadmapViewApiNode {
   position_y: number
   parent_node_key: string | null
   data_json: Record<string, unknown> | null
+  assessmentOverview?: AssessmentOverviewApiData | null // Assessment overview from backend
 }
 
 export interface RoadmapViewApiEdge {
@@ -228,30 +229,206 @@ export interface AssessmentResult {
 }
 
 // API Response Types for Assessment Overview
+// Matches BE AssessmentOverviewResponse structure
 export interface AssessmentOverviewApiAssessment {
   id: number
   name: string
   description: string
-  assessment_type: string
-  duration: number // Thời gian làm bài (phút)
-  max_score: number
-  passed_score: number
+  type: string // BE returns 'type' not 'assessment_type'
+  duration: string | number // BE returns as string, but can be number
+  score: number // BE returns 'score' (max_score)
+  passedScore: number // BE returns 'passedScore' (camelCase)
 }
 
 export interface AssessmentOverviewApiStats {
-  total_sessions: number
-  pass_rate: number
+  totalSessions: number // BE returns 'totalSessions' (camelCase)
+  pass_rate?: number // Optional, BE doesn't return this yet
 }
 
 export interface AssessmentOverviewApiData {
   assessment: AssessmentOverviewApiAssessment
-  questions_count: number
+  questionCount: number // BE returns 'questionCount' (camelCase)
   stats: AssessmentOverviewApiStats
 }
 
 export interface AssessmentOverviewApiResponse {
   success: true
   data: AssessmentOverviewApiData
+  error: string | null
+}
+
+// ============================================
+// Session API Types - Request & Response
+// ============================================
+
+/**
+ * API 1: POST /api/sessions/start
+ * Request: Bắt đầu phiên làm bài
+ */
+export interface SessionStartRequest {
+  assessment_id: number
+}
+
+export interface SessionStartResponseData {
+  id: number
+  assessment_id: number
+  user_id: number
+  session_key: string
+  time_limit_minutes: number
+  started_at: string // ISO 8601 format: "2025-12-09T08:00:00Z"
+}
+
+export interface SessionStartApiResponse {
+  success: boolean
+  message?: string
+  data: SessionStartResponseData
+  error: string | null
+}
+
+/**
+ * API 2: GET /api/sessions/{session_key}
+ * Response: Lấy danh sách câu hỏi cho phiên làm bài
+ */
+export interface SessionQuestionOption {
+  key: string // "A", "B", "C", "D" hoặc "true", "false"
+  text: string
+}
+
+export interface SessionQuestionUserAnswer {
+  selected_key?: string // Cho single_choice, true_false
+  selected_keys?: string[] // Cho multiple_choice
+  text?: string // Cho fill_blank, essay
+}
+
+export interface SessionQuestionItem {
+  id: number
+  question_text: string
+  question_type: string // "multiple_choice" | "single_choice" | "true_false" | "fill_blank" | "essay"
+  score_points: number
+  user_answer_json: SessionQuestionUserAnswer | null // null nếu chưa trả lời
+  options?: SessionQuestionOption[] // undefined cho fill_blank và essay
+}
+
+export interface SessionDetailResponseData {
+  session_id: number
+  status: string // "in_progress" | "completed" | "expired"
+  assessment_title: string
+  questions: SessionQuestionItem[]
+}
+
+export interface SessionDetailApiResponse {
+  success: boolean
+  data: SessionDetailResponseData
+  error: string | null
+}
+
+/**
+ * API 3: POST /api/sessions/{session_key}/submit
+ * Request: Nộp bài & chấm điểm
+ */
+export interface SubmitAnswerUserAnswer {
+  type: string // "multiple_choice" | "single_choice" | "true_false" | "fill_blank" | "essay"
+  selected_key?: string
+  selected_keys?: string[]
+  text?: string
+}
+
+export interface SubmitAnswerItem {
+  question_id: number
+  user_answer: SubmitAnswerUserAnswer
+}
+
+export interface SubmitAssessmentRequest {
+  time_taken: number // seconds
+  answers: SubmitAnswerItem[]
+}
+
+export interface SubmitAssessmentResponseData {
+  session_id: number
+  submitted_at: string // ISO 8601 format
+  time_taken: number // seconds
+  status: string // "completed"
+  final_result: {
+    final_score: number
+    max_score: number
+  }
+}
+
+export interface SubmitAssessmentApiResponse {
+  success: boolean
+  message: string
+  data: SubmitAssessmentResponseData
+  error: string | null
+}
+
+/**
+ * API 4: GET /api/sessions/history
+ * Response: Lấy lịch sử các session (có phân trang)
+ */
+export interface SessionHistoryItem {
+  session_id: number
+  assessment_id: number
+  assessment_title: string
+  user_id: number
+  score: number | null
+  max_score: number
+  status: string // "completed" | "in_progress" | "expired"
+  time_taken: number | null // seconds
+  time_limit_minutes: number
+  started_at: string // ISO 8601 format
+  submitted_at: string | null // ISO 8601 format, null nếu chưa nộp
+}
+
+export interface SessionHistoryPagination {
+  total_records: number
+  items_count: number
+  per_page: number
+  current_page: number
+  total_pages: number
+}
+
+export interface SessionHistoryApiResponse {
+  success: boolean
+  data: SessionHistoryItem[]
+  error: string | null
+  meta: {
+    pagination: SessionHistoryPagination
+  }
+}
+
+/**
+ * API 5: GET /api/sessions/history/{session_id}
+ * Response: Chi tiết 1 session trong lịch sử (Review Mode)
+ */
+export interface UserAnswerReview {
+  id: number
+  questionId: number
+  userAnswerJson: SessionQuestionUserAnswer
+  isCorrectCalculated: boolean
+  scoreEarned: number
+  correctAnswerJson: SessionQuestionUserAnswer
+  explanation: string | null
+  gradedById: number | null
+}
+
+export interface SessionHistoryDetailResponseData {
+  sessionId: number
+  assessmentId: number
+  assessmentName: string
+  userId: number
+  finalScore: number
+  maxScore: number
+  status: string
+  timeTaken: number
+  timeLimitMinutes: number
+  startedAt: string
+  submittedAt: string
+  userAnswers: UserAnswerReview[]
+}
+
+export interface SessionHistoryDetailApiResponse {
+  success: boolean
+  data: SessionHistoryDetailResponseData
   error: string | null
 }
 

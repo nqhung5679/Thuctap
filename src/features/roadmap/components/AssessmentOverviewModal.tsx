@@ -36,7 +36,25 @@ export function AssessmentOverviewModal({
     )
   }
 
-  if (!assessment) return null
+  // Show error state if assessment is null after loading
+  if (!assessment) {
+    return (
+      <div className="assessment-overview-modal-overlay" onClick={onClose}>
+        <div
+          className="assessment-overview-modal"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="assessment-overview-modal-content assessment-overview-modal-error">
+            <h3>Không thể tải thông tin bài kiểm tra</h3>
+            <p>
+              Vui lòng thử lại sau hoặc liên hệ hỗ trợ nếu vấn đề vẫn tiếp tục.
+            </p>
+            <button onClick={onClose}>Đóng</button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   const handleStart = () => {
     setIsStarting(true)
@@ -60,6 +78,14 @@ export function AssessmentOverviewModal({
     const mins = minutes % 60
     return mins > 0 ? `${hours} giờ ${mins} phút` : `${hours} giờ`
   }
+
+  // Format note text - ensure it ends with a period
+  const formatNote = (note: string): string => {
+    return note.endsWith('.') ? note : `${note}.`
+  }
+
+  // Use notes from API only (no hardcoded notes)
+  const allNotes = assessment.importantNotes || []
 
   return (
     <div className="assessment-overview-modal-overlay" onClick={onClose}>
@@ -102,44 +128,20 @@ export function AssessmentOverviewModal({
             </div>
           </div>
 
-          {/* Dạng câu hỏi */}
-          {assessment.metadata.questionTypes.length > 0 && (
-            <div className="assessment-overview-section">
-              <h3 className="assessment-overview-section-title">Dạng câu hỏi</h3>
-              <ul className="assessment-overview-question-types">
-                {assessment.metadata.questionTypes.map((type, index) => (
-                  <li key={index}>{type}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Hướng dẫn & Quy định */}
-          {assessment.instructions.length > 0 && (
-            <div className="assessment-overview-section">
-              <h3 className="assessment-overview-section-title">
-                Hướng dẫn & Quy định
-              </h3>
-              <ul className="assessment-overview-instructions">
-                {assessment.instructions.map((instruction, index) => (
-                  <li key={index}>{instruction}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Các lưu ý quan trọng */}
-          {assessment.importantNotes.length > 0 && (
+          {/* Lưu ý - chỉ hiển thị khi có notes từ API */}
+          {allNotes.length > 0 && (
             <div className="assessment-overview-section assessment-overview-notes">
-              <h3 className="assessment-overview-section-title">Lưu ý quan trọng</h3>
-              <ul className="assessment-overview-important-notes">
-                {assessment.importantNotes.map((note, index) => (
-                  <li key={index}>
-                    <span className="assessment-overview-note-icon">⚠️</span>
-                    {note}
-                  </li>
+              <h3 className="assessment-overview-section-title">Lưu ý</h3>
+              <div className="assessment-overview-important-notes-compact">
+                {allNotes.map((note, index) => (
+                  <div key={index} className="assessment-overview-note-item-compact">
+                    <span className="assessment-overview-note-bullet">•</span>
+                    <span className="assessment-overview-note-text-compact">
+                      {formatNote(note)}
+                    </span>
+                  </div>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
 
@@ -154,6 +156,14 @@ export function AssessmentOverviewModal({
                     {assessment.history.attemptCount} lần
                   </span>
                 </div>
+                {assessment.history.highestScore !== undefined && (
+                  <div className="assessment-overview-history-item">
+                    <span className="assessment-overview-history-label">Điểm cao nhất:</span>
+                    <span className="assessment-overview-history-value assessment-overview-history-highlight">
+                      {assessment.history.highestScore}%
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           )}

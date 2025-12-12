@@ -4,10 +4,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #ffffff;
+  background-color: #f9fafb; /* Light gray background */
   display: flex;
   flex-direction: column;
-  z-index: 3000;
+  z-index: 100;
   overflow: hidden;
 }
 
@@ -115,26 +115,28 @@
 }
 
 .assessment-page-question-section {
-  flex: 0 0 70%; /* 70% width */
+  flex: 0 0 72%; /* Tăng từ 70% lên 72% để bù cho sidebar thu hẹp */
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 12px; /* Giảm khoảng cách từ 24px xuống 12px */
   background-color: #ffffff;
-  border: 1px solid #d1d5db; /* Light gray border như trong hình */
+  border: none; /* Removed border */
   border-radius: 8px;
-  padding: 32px;
+  padding: 24px 32px 0 32px; /* Đồng bộ padding-top với sidebar: 24px */
   overflow-y: auto;
   overflow-x: visible;
   min-height: 0;
   box-sizing: border-box;
   margin: 0;
   position: relative;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); /* Card shadow */
 }
 
 .assessment-page-question-header {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-bottom: 0; /* Đảm bảo không có margin thừa */
 }
 
 .assessment-page-question-number {
@@ -152,16 +154,18 @@
   font-size: 1.1rem;
   line-height: 1.7;
   color: #212529;
-  padding: 20px;
-  background-color: #ffffff;
-  border-radius: 8px;
+  padding: 0; /* Bỏ padding để thẳng hàng với các phần khác */
+  background-color: transparent; /* Bỏ background để không tạo khoảng trắng */
+  border-radius: 0;
   border: none;
+  margin: 0; /* Đảm bảo không có margin */
 }
 
 .assessment-page-answer-section {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px; /* Giảm khoảng cách từ 16px xuống 12px */
+  margin-top: 0; /* Đảm bảo không có margin thừa */
 }
 
 .assessment-radio-option {
@@ -227,9 +231,10 @@
   align-items: center;
   gap: 12px;
   margin-top: auto;
-  padding-top: 15px; /* Cùng padding-top với sidebar-submit */
+  padding: 20px 0 24px 0; /* padding-top: 20px, padding-bottom: 24px để đồng bộ với sidebar */
   border-top: 1px solid #e5e7eb; /* Cùng border style với sidebar */
   flex-shrink: 0;
+  margin-bottom: 0;
 }
 
 .assessment-page-question-navigation button {
@@ -238,17 +243,20 @@
   font-weight: 600;
   border-radius: 8px;
   padding: 0 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Sidebar */
 .assessment-page-sidebar {
-  flex: 0 0 30%; /* 30% width */
+  flex: 0 0 26.5%; /* Giảm từ 30% xuống 28% để thu hẹp sidebar */
   display: flex;
   flex-direction: column;
   background-color: #ffffff;
-  border: 1px solid #d1d5db; /* Light gray border như trong hình */
+  border: none; /* Removed border */
   border-radius: 8px;
-  padding: 24px;
+  padding: 24px 24px 0 24px; /* Bỏ padding-bottom để submit tự quản lý */
   overflow-y: auto;
   overflow-x: visible;
   min-height: 0;
@@ -256,6 +264,7 @@
   box-sizing: border-box;
   margin: 0;
   position: relative;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); /* Card shadow */
 }
 
 .assessment-page-sidebar-title {
@@ -277,15 +286,20 @@
 /* Submit button in sidebar */
 .assessment-page-sidebar-submit {
   margin-top: auto;
-  padding-top: 20px;
-  border-top: 1px solid #e5e7eb;
+  padding: 20px 0 24px 0; /* padding-top: 20px, padding-bottom: 24px để đồng bộ với container */
+  border-top: 1px solid #e5e7eb; /* Cùng border style */
   flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0;
 }
 
 .assessment-page-question-nav-btn {
   width: 40px;
   height: 40px;
-  border: 2px solid #d1d5db;
+  border: 2px solid #6b7280; /* Viền đen nhạt hơn */
   border-radius: 8px;
   background-color: #ffffff;
   color: #4b5563;
@@ -295,12 +309,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  outline: none; /* Bỏ viền focus mặc định */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); /* Shadow nhẹ cho nút mặc định */
 }
 
-.assessment-page-question-nav-btn:hover {
-  border-color: #3b82f6;
+.assessment-page-question-nav-btn:hover:not(.active):not(.answered) {
+  border: 2px solid #6b7280; /* Giữ viền đen nhạt khi hover */
   background-color: #eff6ff;
   color: #3b82f6;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2); /* Shadow khi hover */
+}
+
+.assessment-page-question-nav-btn:focus {
+  outline: none; /* Bỏ viền focus */
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); /* Thay bằng shadow nhẹ nếu cần */
 }
 
 /* Màu trắng - câu chưa trả lời (default) */
@@ -311,23 +333,115 @@
 
 /* Màu xanh lá - câu đã trả lời (như trong hình) */
 .assessment-page-question-nav-btn.answered {
-  border-color: #10b981;
+  border: 2px solid #6b7280; /* Giữ viền đen nhạt khi đã trả lời */
   background-color: #10b981;
   color: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 185, 129, 0.2); /* Shadow nhẹ */
 }
 
-/* Màu cam - câu hiện tại (như trong hình) */
-.assessment-page-question-nav-btn.active {
-  border-color: #f97316;
-  background-color: #f97316;
+/* Màu hồng pha cam nhẹ - câu hiện tại (chỉ trong normal mode) */
+.assessment-page-question-nav-btn.active:not(.review-correct-btn):not(.review-incorrect-btn) {
+  border: 2px solid #6b7280; /* Giữ viền đen nhạt khi active */
+  background-color: #ff8fa3; /* Màu hồng pha cam nhẹ (coral pink) */
   color: #ffffff;
+  box-shadow: 0 2px 4px rgba(255, 143, 163, 0.3); /* Shadow màu hồng pha cam */
 }
 
-/* Câu hiện tại đã trả lời - màu cam */
-.assessment-page-question-nav-btn.answered.active {
-  border-color: #f97316;
-  background-color: #f97316;
+/* Câu hiện tại đã trả lời - màu hồng pha cam nhẹ (chỉ trong normal mode) */
+.assessment-page-question-nav-btn.answered.active:not(.review-correct-btn):not(.review-incorrect-btn) {
+  border: 2px solid #6b7280; /* Giữ viền đen nhạt khi active */
+  background-color: #ff8fa3; /* Màu hồng pha cam nhẹ (coral pink) */
   color: #ffffff;
+  box-shadow: 0 2px 4px rgba(255, 143, 163, 0.3); /* Shadow màu hồng pha cam */
+}
+
+/* Review Mode: Màu xanh cho câu đúng - Độ ưu tiên cao để override các class khác */
+.assessment-page-question-nav-btn.review-correct-btn {
+  background-color: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Review Mode: Câu đúng khi active - vẫn giữ màu xanh nhưng đậm hơn */
+.assessment-page-question-nav-btn.review-correct-btn.active {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.4) !important;
+}
+
+/* Review Mode: Màu đỏ cho câu sai - Độ ưu tiên cao để override các class khác */
+.assessment-page-question-nav-btn.review-incorrect-btn {
+  background-color: #ef4444 !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.2) !important;
+}
+
+/* Review Mode: Câu sai khi active - vẫn giữ màu đỏ nhưng đậm hơn */
+.assessment-page-question-nav-btn.review-incorrect-btn.active {
+  background-color: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.4) !important;
+}
+
+/* Review Mode: Radio/Checkbox options - Màu xanh cho đáp án đúng */
+.assessment-radio-option.review-correct,
+.assessment-checkbox-option.review-correct {
+  border-color: #10b981 !important;
+  border-width: 2px !important;
+  background-color: #f0fdf4 !important;
+  color: #065f46 !important;
+  font-weight: 500 !important;
+}
+
+.assessment-radio-option.review-correct:hover,
+.assessment-checkbox-option.review-correct:hover {
+  background-color: #d1fae5 !important;
+  border-color: #059669 !important;
+}
+
+/* Review Mode: Radio/Checkbox options - Màu đỏ cho đáp án người dùng chọn sai */
+.assessment-radio-option.review-incorrect,
+.assessment-checkbox-option.review-incorrect {
+  border-color: #ef4444 !important;
+  border-width: 2px !important;
+  background-color: #fef2f2 !important;
+  color: #991b1b !important;
+  font-weight: 500 !important;
+}
+
+.assessment-radio-option.review-incorrect:hover,
+.assessment-checkbox-option.review-incorrect:hover {
+  background-color: #fee2e2 !important;
+  border-color: #dc2626 !important;
+}
+
+/* Review Mode: Box hiển thị đáp án đúng (Tham khảo ảnh) */
+.assessment-review-correct-answer-box {
+  margin-top: 16px;
+  padding: 16px;
+  background-color: #eff6ff;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.1);
+}
+
+.assessment-review-correct-answer-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.assessment-review-correct-answer-content {
+  color: #1e40af;
+  font-size: 1rem;
+  line-height: 1.6;
+  padding-left: 0;
 }
 
 /* Submit button styles - Orange như trong hình */
@@ -337,8 +451,27 @@
   background-color: #f97316; /* Orange */
   border-color: #f97316;
   color: #ffffff;
-  height: 48px;
+  height: 48px; /* Cùng height với navigation buttons */
   font-size: 1rem;
+  cursor: pointer !important;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: none;
+  width: 100%;
+  pointer-events: auto !important;
+}
+
+.assessment-submit-btn:hover:not(:disabled) {
+  background-color: #ea580c;
+  border-color: #ea580c;
+}
+
+.assessment-submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .assessment-submit-btn:hover:not(:disabled) {
@@ -352,6 +485,108 @@
   background-color: #f3f4f6;
   border-color: #d1d5db;
   color: #9ca3af;
+}
+
+/* Submit confirmation modal styles */
+.assessment-submit-modal {
+  z-index: 10001 !important;
+}
+
+.assessment-submit-modal .ant-modal-mask {
+  z-index: 10000 !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+}
+
+.assessment-submit-modal .ant-modal-wrap {
+  z-index: 10001 !important;
+  position: fixed !important;
+}
+
+.assessment-submit-modal .ant-modal-content {
+  border-radius: 12px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  z-index: 10002 !important;
+  position: relative !important;
+}
+
+.assessment-submit-modal .ant-modal-header {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 20px 24px;
+  border-radius: 12px 12px 0 0;
+}
+
+.assessment-submit-modal-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.assessment-submit-modal .ant-modal-body {
+  padding: 24px;
+}
+
+.assessment-submit-modal-content {
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.assessment-submit-modal-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: #fef3c7;
+  margin-bottom: 8px;
+}
+
+.assessment-submit-modal-icon {
+  font-size: 32px;
+  color: #f59e0b;
+}
+
+.assessment-submit-modal-message {
+  font-size: 16px;
+  line-height: 1.6;
+  color: #4b5563;
+  margin: 0;
+  text-align: center;
+  max-width: 100%;
+}
+
+.assessment-submit-modal .ant-modal-footer {
+  border-top: 1px solid #e5e7eb;
+  padding: 16px 24px;
+  border-radius: 0 0 12px 12px;
+}
+
+.assessment-submit-modal .ant-modal-footer .ant-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  height: 40px;
+  padding: 0 24px;
+}
+
+.assessment-submit-modal-ok-btn {
+  min-width: 100px;
+}
+
+.assessment-submit-modal .ant-modal-footer .ant-btn-primary {
+  background-color: #f97316;
+  border-color: #f97316;
+}
+
+.assessment-submit-modal .ant-modal-footer .ant-btn-primary:hover:not(:disabled) {
+  background-color: #ea580c;
+  border-color: #ea580c;
 }
 
 /* Responsive */

@@ -11,7 +11,7 @@ import { Dashboard } from '@/features/dashboard'
 import { Profile } from '@/features/profile'
 import { Resources } from '@/features/resources'
 import { Support } from '@/features/support'
-import { RoadmapViewPage, AssessmentPage } from '@/features/roadmap'
+import { RoadmapViewPage, AssessmentPage, AssessmentResultPage } from '@/features/roadmap'
 import { TagList } from '@/features/tag'
 
 // 4. Internal imports - Components
@@ -120,6 +120,14 @@ export default function App(): React.ReactElement {
           element={
             <ProtectedRoute>
               <AssessmentPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={ROUTES.USER.ASSESSMENT_RESULT}
+          element={
+            <ProtectedRoute>
+              <AssessmentResultPage />
             </ProtectedRoute>
           }
         />

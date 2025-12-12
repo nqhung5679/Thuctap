@@ -1,442 +1,735 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { Button, Progress, Modal, Radio, Checkbox, Input, Space, Alert } from 'antd'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
+import { Button, Progress, Modal, Radio, Checkbox, Input, Space, Alert, Typography } from 'antd'
+import { ExclamationCircleOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons'
 import type {
   AssessmentSession,
   AssessmentQuestion,
   AssessmentAnswer,
   QuestionType,
+  SessionQuestionItem,
+  SessionQuestionOption,
+  SessionHistoryDetailApiResponse,
 } from '../types'
 import { ROUTES } from '@/shared/constants'
+import { startSession, getSessionDetails, submitAssessment, getSessionHistoryDetail } from '../services/sessionApi'
 import './AssessmentPage.css'
 
 const { TextArea } = Input
+const { Text } = Typography
+
+// --- Helpers ---
+function mapQuestionType(apiType: string): QuestionType {
+  const typeMap: Record<string, QuestionType> = {
+    single_choice: 'single_choice',
+    multiple_choice: 'multiple_choice',
+    true_false: 'true_false',
+    fill_blank: 'fill_blank',
+    essay: 'essay',
+  }
+  return typeMap[apiType] || 'single_choice'
+}
+
+function mapQuestionOptions(apiOptions?: SessionQuestionOption[]) {
+  if (!apiOptions) return undefined
+  return apiOptions.map((opt) => ({ id: opt.key, text: opt.text }))
+}
+
+function mapApiQuestionToFrontend(apiQuestion: SessionQuestionItem, questionNumber: number): AssessmentQuestion {
+  return {
+    id: apiQuestion.id.toString(),
+    questionNumber,
+    type: mapQuestionType(apiQuestion.question_type),
+    question: apiQuestion.question_text,
+    options: mapQuestionOptions(apiQuestion.options),
+    points: apiQuestion.score_points,
+  }
+}
+
+function parseUserAnswer(userAnswerJson: SessionQuestionItem['user_answer_json']): string | string[] | undefined {
+  if (!userAnswerJson) return undefined
+  if (userAnswerJson.selected_key) return userAnswerJson.selected_key
+  if (userAnswerJson.selected_keys) return userAnswerJson.selected_keys
+  if (userAnswerJson.text) return userAnswerJson.text
+  return undefined
+}
+// ---------------------------
 
 export function AssessmentPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
+  
   const [session, setSession] = useState<AssessmentSession | null>(null)
+  const [sessionKey, setSessionKey] = useState<string | null>(null)
+  const [assessmentTitle, setAssessmentTitle] = useState<string>('Bài kiểm tra')
   const [loading, setLoading] = useState(true)
   const [showSubmitModal, setShowSubmitModal] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [timeRemaining, setTimeRemaining] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  
+  // Review Mode States
+  const [isReviewMode, setIsReviewMode] = useState(false)
+  const [reviewData, setReviewData] = useState<SessionHistoryDetailApiResponse['data'] | null>(null)
+  const [timeTaken, setTimeTaken] = useState<number>(0)
+  const [roadmapId, setRoadmapId] = useState<number | undefined>(undefined)
 
-  // Load assessment questions
+  // -- Load Assessment --
   useEffect(() => {
     const loadAssessment = async () => {
-      if (!id) {
-        navigate(ROUTES.USER.DASHBOARD)
-        return
-      }
-
+      if (!id) { navigate(ROUTES.USER.DASHBOARD); return }
       setLoading(true)
       try {
-        // TODO: Replace with actual API call
-        // Generate 5 questions with different types
-        const generateMockQuestions = (): AssessmentQuestion[] => {
-          const questionTemplates = [
-            {
-              type: 'single_choice' as QuestionType,
-              question: 'React là gì?',
-              options: [
-                { id: 'a', text: 'Một framework JavaScript', isCorrect: false },
-                { id: 'b', text: 'Một thư viện JavaScript', isCorrect: true },
-                { id: 'c', text: 'Một ngôn ngữ lập trình', isCorrect: false },
-                { id: 'd', text: 'Một database', isCorrect: false },
-              ],
-            },
-            {
-              type: 'multiple_choice' as QuestionType,
-              question: 'Chọn các tính năng của React (có thể chọn nhiều):',
-              options: [
-                { id: 'a', text: 'Virtual DOM', isCorrect: true },
-                { id: 'b', text: 'Component-based', isCorrect: true },
-                { id: 'c', text: 'Server-side rendering', isCorrect: true },
-                { id: 'd', text: 'Two-way data binding', isCorrect: false },
-              ],
-            },
-            {
-              type: 'true_false' as QuestionType,
-              question: 'React chỉ có thể được sử dụng với JavaScript.',
-              options: [
-                { id: 'true', text: 'Đúng', isCorrect: false },
-                { id: 'false', text: 'Sai', isCorrect: true },
-              ],
-            },
-            {
-              type: 'fill_blank' as QuestionType,
-              question: 'React được phát triển bởi _____',
-              correctAnswer: 'Facebook',
-            },
-            {
-              type: 'essay' as QuestionType,
-              question: 'Giải thích ngắn gọn về Virtual DOM trong React.',
-            },
-          ]
-
-          // Generate 5 questions
-          return questionTemplates.map((template, index) => ({
-            id: `q${index + 1}`,
-            questionNumber: index + 1,
-            type: template.type,
-            question: template.question,
-            options: template.options,
-            correctAnswer: template.correctAnswer,
-            points: 5,
-          }))
+        const state = location.state as { sessionId?: number; reviewMode?: boolean; roadmapId?: number } | null
+        const reviewSessionId = state?.sessionId
+        const roadmapIdFromState = state?.roadmapId
+        
+        // Lưu roadmapId nếu có
+        if (roadmapIdFromState) {
+          setRoadmapId(roadmapIdFromState)
         }
 
-        const questions = generateMockQuestions()
-        const initialTime = 30 * 60 // 30 minutes in seconds
+        if (reviewSessionId) {
+          // --- REVIEW MODE ---
+          setIsReviewMode(true)
+          const reviewRes = await getSessionHistoryDetail(reviewSessionId)
+          if (!reviewRes.success || !reviewRes.data) throw new Error('Failed to load review data')
+          
+          const review = reviewRes.data
+          setReviewData(review)
+          setAssessmentTitle(review.assessmentName)
+          setTimeTaken(review.timeTaken)
 
-        const newSession: AssessmentSession = {
-          assessmentId: parseInt(id, 10),
-          questions,
-          answers: [],
-          startTime: new Date(),
-          timeRemaining: initialTime,
-          currentQuestionIndex: 0,
+          // Load cấu trúc câu hỏi gốc (để lấy text và option)
+          const startRes = await startSession({ assessment_id: review.assessmentId })
+          if (!startRes.success || !startRes.data) throw new Error('Failed to load questions')
+          
+          const detailsRes = await getSessionDetails(startRes.data.session_key)
+          if (!detailsRes.success || !detailsRes.data) throw new Error('Failed to load question details')
+
+          // MAP DỮ LIỆU REVIEW VÀO CẤU TRÚC CÂU HỎI
+          const questions = detailsRes.data.questions.map((q, i) => {
+            // Tìm dữ liệu trả lời trong lịch sử tương ứng với câu hỏi này
+            // So sánh cả number và string để đảm bảo match
+            const reviewItem = review.userAnswers.find(ua => 
+              ua.questionId === q.id || 
+              ua.questionId.toString() === q.id.toString()
+            )
+            
+            if (!reviewItem) {
+              // Nếu không tìm thấy review item, vẫn map question nhưng không có correctAnswer và explanation
+              console.warn(`Review item not found for question ${q.id}`)
+              return {
+                ...mapApiQuestionToFrontend(q, i + 1),
+                correctAnswer: undefined,
+                explanation: undefined,
+              }
+            }
+            
+            // Parse đáp án đúng từ JSON (correctAnswerJson có cùng structure với user_answer_json)
+            let correctAns: string | string[] | undefined = undefined
+            if (reviewItem.correctAnswerJson) {
+              if (reviewItem.correctAnswerJson.selected_key) {
+                correctAns = reviewItem.correctAnswerJson.selected_key
+              } else if (reviewItem.correctAnswerJson.selected_keys) {
+                correctAns = reviewItem.correctAnswerJson.selected_keys
+              } else if (reviewItem.correctAnswerJson.text) {
+                correctAns = reviewItem.correctAnswerJson.text
+              }
+            }
+
+            return {
+              ...mapApiQuestionToFrontend(q, i + 1),
+              correctAnswer: correctAns,
+              explanation: reviewItem.explanation || undefined,
+            }
+          })
+
+          // Map answers - Tất cả câu hỏi đều đã được trả lời (logic nộp bài yêu cầu)
+          const answers: AssessmentAnswer[] = review.userAnswers.map(userAnswer => {
+            const userAns = parseUserAnswer(userAnswer.userAnswerJson)
+            if (!userAns) {
+              console.warn(`No answer found for question ${userAnswer.questionId} in review mode`)
+            }
+            // Tất cả câu hỏi đều có đáp án vì đã nộp bài thành công
+            const answer: AssessmentAnswer = {
+              questionId: userAnswer.questionId.toString(),
+              answer: userAns || '', // Fallback to empty string if null
+              isCorrect: userAnswer.isCorrectCalculated,
+            }
+            return answer
+          })
+          
+          // Debug: Log để kiểm tra mapping
+          if (process.env.NODE_ENV === 'development') {
+            console.log('Review Mode - Questions:', questions.map(q => ({ id: q.id, correctAnswer: q.correctAnswer })))
+            console.log('Review Mode - Answers:', answers.map(a => ({ questionId: a.questionId, answer: a.answer, isCorrect: a.isCorrect })))
+          }
+
+          setSession({
+            assessmentId: review.assessmentId,
+            questions,
+            answers,
+            startTime: new Date(review.startedAt),
+            endTime: new Date(review.submittedAt),
+            timeRemaining: 0,
+            currentQuestionIndex: 0,
+          })
+        } else {
+          // --- NORMAL TESTING MODE ---
+          setIsReviewMode(false)
+          const assessmentId = parseInt(id, 10)
+          const startRes = await startSession({ assessment_id: assessmentId })
+          if (!startRes.success || !startRes.data) throw new Error('Failed start')
+          const { session_key, time_limit_minutes, started_at } = startRes.data
+          setSessionKey(session_key)
+
+          const detailsRes = await getSessionDetails(session_key)
+          if (!detailsRes.success || !detailsRes.data) throw new Error('Failed details')
+          setAssessmentTitle(detailsRes.data.assessment_title)
+
+          const questions = detailsRes.data.questions.map((q, i) => mapApiQuestionToFrontend(q, i + 1))
+          const answers = detailsRes.data.questions.map(q => {
+            const ans = parseUserAnswer(q.user_answer_json)
+            return ans ? { questionId: q.id.toString(), answer: ans } : null
+          }).filter((a): a is AssessmentAnswer => a !== null)
+
+          const startTime = new Date(started_at)
+          const remaining = Math.max(0, (time_limit_minutes * 60) - Math.floor((Date.now() - startTime.getTime()) / 1000))
+
+          setSession({ assessmentId, questions, answers, startTime, timeRemaining: remaining, currentQuestionIndex: 0 })
+          setTimeRemaining(remaining)
         }
-
-        setSession(newSession)
-        setTimeRemaining(initialTime)
-      } catch (error) {
-        console.error('Error loading assessment:', error)
-      } finally {
-        setLoading(false)
-      }
+      } catch (err) { setError(err instanceof Error ? err.message : 'Lỗi tải trang') }
+      finally { setLoading(false) }
     }
-
     loadAssessment()
-  }, [id, navigate])
+  }, [id, navigate, location])
 
-  // Timer countdown
-  useEffect(() => {
-    if (!session || timeRemaining <= 0) return
+  // -- Computed Properties --
+  const allQuestionsDone = useMemo(() => {
+    if (!session || session.answers.length !== session.questions.length) return false
+    return session.questions.every(q => {
+      const a = session.answers.find(ans => ans.questionId === q.id)
+      if (!a) return false
+      return Array.isArray(a.answer) ? a.answer.length > 0 : !!a.answer && String(a.answer).trim() !== ''
+    })
+  }, [session])
 
-    const timer = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          // Auto submit when time runs out
-          handleSubmit()
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
-    return () => clearInterval(timer)
-  }, [session, timeRemaining])
-
-  const formatTime = (seconds: number): string => {
+  const currentQuestion = session?.questions[session.currentQuestionIndex]
+  // Tìm currentAnswer - so sánh cả string và number để đảm bảo match
+  const currentAnswer = currentQuestion ? session?.answers.find(a => {
+    const aId = String(a.questionId).trim()
+    const qId = String(currentQuestion.id).trim()
+    return aId === qId || parseInt(aId, 10) === parseInt(qId, 10)
+  }) : undefined
+  
+  // Debug log trong development để kiểm tra currentAnswer
+  if (process.env.NODE_ENV === 'development' && isReviewMode && currentQuestion) {
+    console.log('Current Answer Debug:', {
+      questionId: currentQuestion.id,
+      currentAnswer: currentAnswer,
+      allAnswers: session?.answers,
+      questionType: currentQuestion.type,
+    })
+  }
+  const progress = session ? Math.round((session.answers.length / session.questions.length) * 100) : 0
+  
+  const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
     const secs = seconds % 60
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
   }
 
-  const currentQuestion = session?.questions[session.currentQuestionIndex]
-  const currentAnswer = session?.answers.find(
-    (a) => a.questionId === currentQuestion?.id,
-  )
-
-  const answeredCount = session?.answers.length || 0
-  const progress = session
-    ? Math.round((answeredCount / session.questions.length) * 100)
-    : 0
-
-  const handleAnswerChange = useCallback(
-    (questionId: string, answer: string | string[]) => {
-      if (!session) return
-
-      setSession((prev) => {
-        if (!prev) return prev
-
-        const existingAnswerIndex = prev.answers.findIndex(
-          (a) => a.questionId === questionId,
-        )
-
-        let newAnswers: AssessmentAnswer[]
-        if (existingAnswerIndex >= 0) {
-          // Update existing answer
-          newAnswers = [...prev.answers]
-          newAnswers[existingAnswerIndex] = {
-            questionId,
-            answer,
-          }
-        } else {
-          // Add new answer
-          newAnswers = [
-            ...prev.answers,
-            {
-              questionId,
-              answer,
-            },
-          ]
-        }
-
-        return {
-          ...prev,
-          answers: newAnswers,
-        }
-      })
-    },
-    [session],
-  )
-
-  const handlePrevious = () => {
+  // -- Handlers --
+  const handleSubmit = useCallback(() => {
     if (!session) return
-    if (session.currentQuestionIndex > 0) {
-      setSession({
-        ...session,
-        currentQuestionIndex: session.currentQuestionIndex - 1,
-      })
-    }
-  }
-
-  const handleNext = () => {
-    if (!session) return
-    if (session.currentQuestionIndex < session.questions.length - 1) {
-      setSession({
-        ...session,
-        currentQuestionIndex: session.currentQuestionIndex + 1,
-      })
-    }
-  }
-
-  const handleQuestionNav = (index: number) => {
-    if (!session) return
-    setSession({
-      ...session,
-      currentQuestionIndex: index,
-    })
-  }
-
-  const isQuestionAnswered = (questionId: string): boolean => {
-    if (!session) return false
-    return session.answers.some((a) => a.questionId === questionId)
-  }
-
-  const isAllQuestionsAnswered = (): boolean => {
-    if (!session) return false
-    return session.answers.length === session.questions.length
-  }
-
-  const handleSubmit = () => {
-    if (!session) return
+    // Logic nghiêm ngặt: Chưa xong thì chặn luôn
+    if (!allQuestionsDone) return 
     setShowSubmitModal(true)
-  }
+  }, [session, allQuestionsDone])
 
-  const confirmSubmit = () => {
+  // Timer: Auto submit (chỉ chạy ở Normal Mode)
+  useEffect(() => {
+    if (!session || timeRemaining <= 0 || isReviewMode) return
+    const timer = setInterval(() => {
+      setTimeRemaining(prev => {
+        if (prev <= 1) { setShowSubmitModal(true); return 0 }
+        return prev - 1
+      })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [session, timeRemaining, isReviewMode])
+
+  const handleAnswerChange = useCallback((qId: string, val: string | string[]) => {
     if (!session) return
-
-    // TODO: Submit to API
-    console.log('Submitting assessment:', {
-      assessmentId: session.assessmentId,
-      answers: session.answers,
-      timeSpent: 30 * 60 - timeRemaining,
+    setSession(prev => {
+      if (!prev) return prev
+      const isEmpty = Array.isArray(val) ? val.length === 0 : !val || val.trim() === ''
+      const idx = prev.answers.findIndex(a => a.questionId === qId)
+      let newAns = [...prev.answers]
+      if (isEmpty && idx >= 0) newAns = newAns.filter(a => a.questionId !== qId)
+      else if (!isEmpty) {
+        if (idx >= 0) newAns[idx] = { questionId: qId, answer: val }
+        else newAns.push({ questionId: qId, answer: val })
+      }
+      return { ...prev, answers: newAns }
     })
+  }, [session])
 
-    // Navigate to results page (TODO: Create results page)
-    navigate(ROUTES.USER.DASHBOARD)
+  const confirmSubmit = async () => {
+    if (!session || !sessionKey) return
+    setSubmitting(true)
+    try {
+      const timeTakenCalc = Math.floor((Date.now() - session.startTime.getTime()) / 1000)
+      const submitAnswers = session.answers.map(a => {
+        const q = session.questions.find(sq => sq.id === a.questionId)
+        if (!q) throw new Error('Question not found')
+        let ua: any = { type: q.type }
+        if (q.type === 'multiple_choice') ua.selected_keys = a.answer
+        else if (['single_choice', 'true_false'].includes(q.type)) ua.selected_key = a.answer
+        else ua.text = a.answer
+        return { question_id: parseInt(a.questionId, 10), user_answer: ua }
+      })
+
+      const res = await submitAssessment(sessionKey, { time_taken: timeTakenCalc, answers: submitAnswers })
+      if (!res.success || !res.data) throw new Error(res.message)
+      
+      const resultData = {
+        sessionId: res.data.session_id,
+        submittedAt: res.data.submitted_at,
+        timeTaken: res.data.time_taken,
+        status: res.data.status,
+        finalScore: res.data.final_result.final_score,
+        maxScore: res.data.final_result.max_score,
+        assessmentId: session.assessmentId,
+        passingScore: 70, // Mặc định 70%, có thể lấy từ API sau
+        roadmapId: roadmapId, // Truyền roadmapId để quay lại roadmap view
+      }
+      
+      // Lưu vào sessionStorage để backup
+      try {
+        sessionStorage.setItem('assessment_result_data', JSON.stringify({
+          resultData,
+          assessmentTitle,
+          roadmapId: roadmapId, // Lưu roadmapId riêng để dễ truy cập
+          timestamp: Date.now(),
+        }))
+      } catch (e) {
+        console.warn('Failed to save to sessionStorage:', e)
+      }
+      
+      setShowSubmitModal(false)
+      navigate(ROUTES.USER.ASSESSMENT_RESULT.replace(':id', session.assessmentId.toString()), {
+        state: { resultData, assessmentTitle, roadmapId },
+      })
+    } catch (err) {
+      console.error(err)
+      alert('Lỗi nộp bài!')
+      setShowSubmitModal(false)
+    } finally { setSubmitting(false) }
   }
 
-  if (loading) {
-    return (
-      <div className="assessment-page-loading">
-        <div className="assessment-page-loading-content">
-          <p>Đang tải bài kiểm tra...</p>
-        </div>
-      </div>
-    )
-  }
+  // Helper navigations
+  const handleNav = (idx: number) => session && setSession({ ...session, currentQuestionIndex: idx })
+  const handleNext = () => session && session.currentQuestionIndex < session.questions.length - 1 && handleNav(session.currentQuestionIndex + 1)
+  const handlePrev = () => session && session.currentQuestionIndex > 0 && handleNav(session.currentQuestionIndex - 1)
 
-  if (!session || !currentQuestion) {
-    return (
-      <div className="assessment-page-error">
-        <Alert
-          message="Lỗi"
-          description="Không thể tải bài kiểm tra. Vui lòng thử lại sau."
-          type="error"
-          showIcon
-        />
-      </div>
-    )
-  }
+  if (loading) return <div className="assessment-page-loading">Loading...</div>
+  if (error) return <div className="assessment-page-error"><Alert message="Lỗi" description={error} type="error" /></div>
+  if (!session || !currentQuestion) return <div className="assessment-page-loading">Đang tải...</div>
 
   return (
     <div className="assessment-page">
-      {/* Header với timer */}
+      {/* Header */}
       <div className="assessment-page-header">
         <div className="assessment-page-header-left">
-          <h1 className="assessment-page-title">Bài kiểm tra</h1>
+          <h1 className="assessment-page-title">{assessmentTitle}</h1>
           <div className="assessment-page-info">
-            <span>
-              Câu {session.currentQuestionIndex + 1} / {session.questions.length}
-            </span>
-            <span>•</span>
-            <span>Đã trả lời: {answeredCount} / {session.questions.length}</span>
+             Câu {session.currentQuestionIndex + 1}/{session.questions.length} • Đã làm: {session.answers.length}/{session.questions.length}
           </div>
         </div>
-        <div className="assessment-page-timer">
+        {!isReviewMode ? (
           <div className={`assessment-page-timer-display ${timeRemaining < 300 ? 'warning' : ''}`}>
-            ⏱️ {formatTime(timeRemaining)}
+             ⏱️ {Math.floor(timeRemaining / 60).toString().padStart(2, '0')}:{ (timeRemaining % 60).toString().padStart(2, '0') }
           </div>
-        </div>
+        ) : (
+          <div className="assessment-page-timer-display" style={{ color: '#6b7280', borderColor: '#6b7280', backgroundColor: '#f3f4f6' }}>
+            ⏱️ {formatTime(timeTaken)}
+          </div>
+        )}
       </div>
+      <div className="assessment-page-progress"><Progress percent={progress} showInfo={false} strokeColor="#3b82f6" /></div>
 
-      {/* Progress bar */}
-      <div className="assessment-page-progress">
-        <Progress percent={progress} showInfo={false} strokeColor="#3b82f6" />
-      </div>
-
-      {/* Main content */}
+      {/* Content */}
       <div className="assessment-page-content">
         <div className="assessment-page-question-section">
           <div className="assessment-page-question-header">
-            <span className="assessment-page-question-number">
-              Câu {currentQuestion.questionNumber}
-            </span>
-            <span className="assessment-page-question-points">
-              ({currentQuestion.points} điểm)
-            </span>
+            <span className="assessment-page-question-number">Câu {currentQuestion.questionNumber}</span>
+            <span className="assessment-page-question-points">({currentQuestion.points} điểm)</span>
           </div>
-
-          <div className="assessment-page-question-text">
-            {currentQuestion.question}
-          </div>
-
-          {/* Answer section based on question type */}
+          <div className="assessment-page-question-text">{currentQuestion.question}</div>
+          
           <div className="assessment-page-answer-section">
-            {/* Single choice - Radio button */}
-            {(currentQuestion.type === 'single_choice' || currentQuestion.type === 'true_false') && (
-              <Radio.Group
-                value={currentAnswer?.answer as string}
-                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
-              >
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                  {currentQuestion.options?.map((option) => (
-                    <Radio key={option.id} value={option.id} className="assessment-radio-option">
-                      {option.text}
-                    </Radio>
-                  ))}
-                </Space>
-              </Radio.Group>
+            {/* --- SINGLE CHOICE / TRUE FALSE --- */}
+            {['single_choice', 'true_false'].includes(currentQuestion.type) && (
+              <>
+                <Radio.Group 
+                  value={currentAnswer?.answer ? String(currentAnswer.answer) : undefined} 
+                  onChange={e => !isReviewMode && handleAnswerChange(currentQuestion.id, e.target.value)} 
+                  disabled={isReviewMode}
+                >
+                  <Space direction="vertical" style={{width:'100%'}}>
+                    {currentQuestion.options?.map(o => {
+                      // Logic xác định đúng/sai để tô màu và hiện icon
+                      // Đảm bảo convert tất cả sang string để so sánh (không trim vì có thể là "A " vs "A")
+                      const currentAnsStr = currentAnswer?.answer ? String(currentAnswer.answer) : ''
+                      const correctAnsStr = currentQuestion.correctAnswer ? String(currentQuestion.correctAnswer) : ''
+                      const optIdStr = String(o.id)
+
+                      const isUserSelected = currentAnsStr === optIdStr
+                      const isCorrectOption = correctAnsStr === optIdStr
+                      
+                      // Debug log trong development
+                      if (process.env.NODE_ENV === 'development' && isReviewMode) {
+                        if (o.id === currentQuestion.options?.[0]?.id) {
+                          console.log('Review Mode - Single Choice Debug:', {
+                            questionId: currentQuestion.id,
+                            currentAnswer: currentAnswer?.answer,
+                            currentAnsStr,
+                            correctAnswer: currentQuestion.correctAnswer,
+                            correctAnsStr,
+                            options: currentQuestion.options?.map(opt => ({ id: opt.id, text: opt.text })),
+                            isUserSelected,
+                            isCorrectOption,
+                          })
+                        }
+                      }
+                      
+                      let optionClass = 'assessment-radio-option'
+                      if (isReviewMode) {
+                        // Tô màu xanh cho đáp án đúng
+                        if (isCorrectOption) {
+                          optionClass += ' review-correct'
+                        }
+                        // Tô màu đỏ cho đáp án người dùng chọn nhưng sai
+                        if (isUserSelected && !isCorrectOption) {
+                          optionClass += ' review-incorrect'
+                        }
+                        // Nếu người dùng chọn đúng, cũng highlight
+                        if (isUserSelected && isCorrectOption) {
+                          // Đã có review-correct rồi
+                        }
+                      }
+
+                      return (
+                        <Radio key={o.id} value={o.id} className={optionClass}>
+                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                              <span>{o.text}</span>
+                              {/* Icons cho Review Mode */}
+                              {isReviewMode && (
+                                <span style={{ marginLeft: 10 }}>
+                                  {isCorrectOption && <CheckCircleOutlined style={{ color: '#10b981', fontSize: '1.2rem' }} />}
+                                  {isUserSelected && !isCorrectOption && <CloseCircleOutlined style={{ color: '#ef4444', fontSize: '1.2rem' }} />}
+                                </span>
+                              )}
+                           </div>
+                        </Radio>
+                      )
+                    })}
+                  </Space>
+                </Radio.Group>
+                
+                {/* Box hiển thị đáp án đúng (Review Mode) - Tham khảo ảnh */}
+                {isReviewMode && currentQuestion.correctAnswer && (
+                  <div className="assessment-review-correct-answer-box">
+                    <div className="assessment-review-correct-answer-header">
+                      <CheckCircleOutlined style={{ color: '#3b82f6', fontSize: '1.2rem', marginRight: 8 }} />
+                      <Text strong style={{ color: '#3b82f6', fontSize: '1rem' }}>Đáp án</Text>
+                    </div>
+                    <div className="assessment-review-correct-answer-content">
+                      {currentQuestion.options?.find(o => String(o.id) === String(currentQuestion.correctAnswer))?.text || String(currentQuestion.correctAnswer)}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
-            {/* Multiple choice - Checkbox */}
+            {/* --- MULTIPLE CHOICE --- */}
             {currentQuestion.type === 'multiple_choice' && (
-              <Checkbox.Group
-                value={
-                  Array.isArray(currentAnswer?.answer)
-                    ? (currentAnswer.answer as string[])
-                    : currentAnswer?.answer
-                    ? [currentAnswer.answer as string]
-                    : []
-                }
-                onChange={(checkedValues) =>
-                  handleAnswerChange(currentQuestion.id, checkedValues as string[])
-                }
-              >
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                  {currentQuestion.options?.map((option) => (
-                    <Checkbox key={option.id} value={option.id} className="assessment-checkbox-option">
-                      {option.text}
-                    </Checkbox>
-                  ))}
-                </Space>
-              </Checkbox.Group>
+              <>
+                <Checkbox.Group 
+                  value={Array.isArray(currentAnswer?.answer) ? currentAnswer.answer.map(String) : []} 
+                  onChange={v => !isReviewMode && handleAnswerChange(currentQuestion.id, v as string[])} 
+                  disabled={isReviewMode}
+                >
+                  <Space direction="vertical" style={{width:'100%'}}>
+                    {currentQuestion.options?.map(o => {
+                      const userAnsArr = Array.isArray(currentAnswer?.answer) ? currentAnswer.answer.map(String) : []
+                      const correctAnsArr = Array.isArray(currentQuestion.correctAnswer) ? currentQuestion.correctAnswer.map(String) : []
+                      const optIdStr = String(o.id)
+
+                      const isUserSelected = userAnsArr.includes(optIdStr)
+                      const isCorrectOption = correctAnsArr.includes(optIdStr)
+                      
+                      // Debug log trong development
+                      if (process.env.NODE_ENV === 'development' && isReviewMode) {
+                        if (o.id === currentQuestion.options?.[0]?.id) {
+                          console.log('Review Mode - Multiple Choice Debug:', {
+                            questionId: currentQuestion.id,
+                            currentAnswer: currentAnswer?.answer,
+                            userAnsArr,
+                            correctAnswer: currentQuestion.correctAnswer,
+                            correctAnsArr,
+                            options: currentQuestion.options?.map(opt => ({ id: opt.id, text: opt.text })),
+                            isUserSelected,
+                            isCorrectOption,
+                          })
+                        }
+                      }
+
+                      let optionClass = 'assessment-checkbox-option'
+                      if (isReviewMode) {
+                        // Tô màu xanh cho đáp án đúng
+                        if (isCorrectOption) {
+                          optionClass += ' review-correct'
+                        }
+                        // Tô màu đỏ cho đáp án người dùng chọn nhưng sai
+                        if (isUserSelected && !isCorrectOption) {
+                          optionClass += ' review-incorrect'
+                        }
+                      }
+
+                      return (
+                        <Checkbox key={o.id} value={o.id} className={optionClass}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                              <span>{o.text}</span>
+                              {isReviewMode && (
+                                <span style={{ marginLeft: 10 }}>
+                                  {isCorrectOption && <CheckCircleOutlined style={{ color: '#10b981' }} />}
+                                  {isUserSelected && !isCorrectOption && <CloseCircleOutlined style={{ color: '#ef4444' }} />}
+                                </span>
+                              )}
+                           </div>
+                        </Checkbox>
+                      )
+                    })}
+                  </Space>
+                </Checkbox.Group>
+                
+                {/* Box hiển thị đáp án đúng (Review Mode) - Tham khảo ảnh */}
+                {isReviewMode && currentQuestion.correctAnswer && Array.isArray(currentQuestion.correctAnswer) && (
+                  <div className="assessment-review-correct-answer-box">
+                    <div className="assessment-review-correct-answer-header">
+                      <CheckCircleOutlined style={{ color: '#3b82f6', fontSize: '1.2rem', marginRight: 8 }} />
+                      <Text strong style={{ color: '#3b82f6', fontSize: '1rem' }}>Đáp án</Text>
+                    </div>
+                    <div className="assessment-review-correct-answer-content">
+                      {currentQuestion.correctAnswer.map(correctKey => {
+                        const option = currentQuestion.options?.find(o => String(o.id) === String(correctKey))
+                        return option ? (
+                          <div key={correctKey} style={{ marginBottom: 4 }}>
+                            • {option.text}
+                          </div>
+                        ) : null
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
-            {/* Fill in the blank - Input */}
-            {currentQuestion.type === 'fill_blank' && (
-              <Input
-                value={currentAnswer?.answer as string}
-                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
-                placeholder="Nhập câu trả lời của bạn"
-                size="large"
-                className="assessment-fill-blank-input"
-              />
+            {/* --- FILL BLANK / ESSAY --- */}
+            {(currentQuestion.type === 'fill_blank' || currentQuestion.type === 'essay') && (
+              <>
+                {currentQuestion.type === 'fill_blank' ? (
+                   <Input 
+                      value={currentAnswer?.answer as string || ''} 
+                      onChange={e => !isReviewMode && handleAnswerChange(currentQuestion.id, e.target.value)} 
+                      className="assessment-fill-blank-input" 
+                      placeholder="Nhập câu trả lời..." 
+                      disabled={isReviewMode}
+                   />
+                ) : (
+                   <TextArea 
+                      value={currentAnswer?.answer as string || ''} 
+                      onChange={e => !isReviewMode && handleAnswerChange(currentQuestion.id, e.target.value)} 
+                      rows={6} 
+                      className="assessment-essay-textarea" 
+                      placeholder="Nhập câu trả lời..." 
+                      disabled={isReviewMode}
+                   />
+                )}
+                
+                {/* Box hiển thị đáp án đúng (Review Mode) - Tham khảo ảnh */}
+                {isReviewMode && currentQuestion.correctAnswer && (
+                  <div className="assessment-review-correct-answer-box">
+                    <div className="assessment-review-correct-answer-header">
+                      <CheckCircleOutlined style={{ color: '#3b82f6', fontSize: '1.2rem', marginRight: 8 }} />
+                      <Text strong style={{ color: '#3b82f6', fontSize: '1rem' }}>Đáp án</Text>
+                    </div>
+                    <div className="assessment-review-correct-answer-content">
+                      {String(currentQuestion.correctAnswer)}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
-
-            {/* Essay - TextArea */}
-            {currentQuestion.type === 'essay' && (
-              <TextArea
-                value={currentAnswer?.answer as string}
-                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
-                placeholder="Nhập câu trả lời của bạn"
-                rows={6}
-                className="assessment-essay-textarea"
-              />
+            
+            {/* --- EXPLANATION (Giải thích) --- */}
+            {isReviewMode && currentQuestion.explanation && (
+              <div style={{ marginTop: 20, padding: '16px', backgroundColor: '#eff6ff', borderLeft: '4px solid #3b82f6', borderRadius: 4 }}>
+                <Text strong style={{ color: '#1d4ed8', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  💡 Giải thích chi tiết
+                </Text>
+                <div style={{ color: '#1e3a8a', lineHeight: 1.6 }}>
+                  {currentQuestion.explanation}
+                </div>
+              </div>
             )}
           </div>
-
-          {/* Navigation buttons */}
+          
           <div className="assessment-page-question-navigation">
-            <Button
-              onClick={handlePrevious}
-              disabled={session.currentQuestionIndex === 0}
-              size="large"
-            >
-              ← Câu trước
-            </Button>
-            <Button
-              type="primary"
-              onClick={handleNext}
-              disabled={session.currentQuestionIndex === session.questions.length - 1}
-              size="large"
-            >
-              Câu sau →
-            </Button>
+            <Button onClick={handlePrev} disabled={session.currentQuestionIndex === 0} size="large">← Câu trước</Button>
+            <Button type="primary" onClick={handleNext} disabled={session.currentQuestionIndex === session.questions.length - 1} size="large">Câu sau →</Button>
           </div>
         </div>
 
-        {/* Sidebar */}
         <div className="assessment-page-sidebar">
           <h3 className="assessment-page-sidebar-title">Danh sách câu hỏi</h3>
           <div className="assessment-page-question-grid">
-            {session.questions.map((question, index) => {
-              const isAnswered = isQuestionAnswered(question.id)
-              const isActive = index === session.currentQuestionIndex
-
+            {session.questions.map((q, idx) => {
+              // Tìm answer - so sánh cả string và number để đảm bảo match
+              const answer = session.answers.find(a => 
+                a.questionId === q.id || 
+                a.questionId.toString() === q.id.toString() ||
+                parseInt(a.questionId, 10) === parseInt(q.id, 10)
+              )
+              // Trong review mode, tất cả câu hỏi đều có answer (đã nộp bài)
+              const isCorrect = answer?.isCorrect
+              const isAnswered = !!answer
+              
+              let btnClass = 'assessment-page-question-nav-btn'
+              if (isReviewMode) {
+                // Review mode: Màu xanh cho đúng, đỏ cho sai
+                // Tất cả câu hỏi đều có answer nên isCorrect luôn có giá trị true/false
+                if (isCorrect === true) {
+                  btnClass += ' review-correct-btn'
+                } else if (isCorrect === false) {
+                  btnClass += ' review-incorrect-btn'
+                }
+                // Nếu không có answer (edge case), giữ màu mặc định
+              } else {
+                // Normal mode: Xanh lá cho đã trả lời
+                if (isAnswered) btnClass += ' answered'
+              }
+              if (idx === session.currentQuestionIndex) btnClass += ' active'
+              
               return (
-                <button
-                  key={question.id}
-                  className={`assessment-page-question-nav-btn ${isAnswered ? 'answered' : ''} ${isActive ? 'active' : ''}`}
-                  onClick={() => handleQuestionNav(index)}
-                >
-                  {question.questionNumber}
+                <button key={q.id} className={btnClass} onClick={() => handleNav(idx)}>
+                  {q.questionNumber}
                 </button>
               )
             })}
           </div>
-
-          {/* Submit button */}
+          
+          {/* NÚT ACTION CUỐI SIDEBAR */}
           <div className="assessment-page-sidebar-submit">
-            <Button
-              type="primary"
-              className="assessment-submit-btn"
-              onClick={handleSubmit}
-              disabled={!isAllQuestionsAnswered()}
-              size="large"
-              block
-            >
-              Nộp bài
-            </Button>
+            {isReviewMode ? (
+              <button 
+                type="button" 
+                className="assessment-submit-btn" 
+                style={{ backgroundColor: '#6b7280', borderColor: '#6b7280' }} // Màu xám cho nút quay lại
+                onClick={() => {
+                  if (reviewData) {
+                    // Đảm bảo dữ liệu đầy đủ trước khi navigate
+                    const resultDataToPass = {
+                      sessionId: reviewData.sessionId,
+                      submittedAt: reviewData.submittedAt,
+                      timeTaken: reviewData.timeTaken,
+                      status: reviewData.status,
+                      finalScore: reviewData.finalScore ?? 0,
+                      maxScore: reviewData.maxScore ?? 0,
+                      assessmentId: reviewData.assessmentId, // Thêm assessmentId để có thể quay lại review
+                      passingScore: 70, // Mặc định 70%, có thể lấy từ API sau
+                      roadmapId: roadmapId, // Truyền roadmapId để quay lại roadmap view
+                    }
+                    
+                    // Lưu vào sessionStorage để backup nếu state bị mất
+                    try {
+                      sessionStorage.setItem('assessment_result_data', JSON.stringify({
+                        resultData: resultDataToPass,
+                        assessmentTitle: reviewData.assessmentName,
+                        roadmapId: roadmapId, // Lưu roadmapId riêng để dễ truy cập
+                        timestamp: Date.now(),
+                      }))
+                    } catch (e) {
+                      console.warn('Failed to save to sessionStorage:', e)
+                    }
+                    
+                    // Debug log
+                    if (process.env.NODE_ENV === 'development') {
+                      console.log('Navigating to result page with data:', resultDataToPass)
+                      console.log('ReviewData full:', reviewData)
+                    }
+                    
+                    navigate(ROUTES.USER.ASSESSMENT_RESULT.replace(':id', reviewData.assessmentId.toString()), {
+                      state: {
+                        resultData: resultDataToPass,
+                        assessmentTitle: reviewData.assessmentName,
+                        roadmapId: roadmapId,
+                      },
+                    })
+                  } else {
+                    console.error('reviewData is null, cannot navigate to result page')
+                    navigate(ROUTES.USER.DASHBOARD)
+                  }
+                }}
+              >
+                Về trang kết quả
+              </button>
+            ) : (
+              <button 
+                type="button" 
+                className="assessment-submit-btn" 
+                onClick={handleSubmit} 
+                disabled={!allQuestionsDone} // Logic: Disabled nếu chưa xong
+                title={!allQuestionsDone ? 'Vui lòng hoàn thành tất cả câu hỏi' : 'Nộp bài'}
+              >
+                Nộp bài
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Submit confirmation modal */}
+      {/* MODAL XÁC NHẬN NỘP BÀI */}
       <Modal
-        title="Xác nhận nộp bài"
+        title={<div className="assessment-submit-modal-title">Xác nhận nộp bài</div>}
         open={showSubmitModal}
-        onOk={confirmSubmit}
-        onCancel={() => setShowSubmitModal(false)}
-        okText="Nộp bài"
+        zIndex={99999} // Luôn nổi lên trên cùng
+        onOk={() => new Promise<void>(async (resolve, reject) => {
+            if (submitting) { reject(new Error('Processing')); return }
+            try { await confirmSubmit(); resolve() } catch (e) { reject(e) }
+        })}
+        onCancel={() => !submitting && setShowSubmitModal(false)}
+        okText="Đồng ý nộp"
         cancelText="Hủy"
+        confirmLoading={submitting}
+        width={500}
+        centered
+        className="assessment-submit-modal"
       >
-        <p>Bạn có chắc chắn muốn nộp bài không? Sau khi nộp bài, bạn không thể chỉnh sửa câu trả lời.</p>
+        <div className="assessment-submit-modal-content">
+          <ExclamationCircleOutlined className="assessment-submit-modal-icon" style={{fontSize: 32, color: '#f59e0b', display: 'block', margin: '0 auto 10px'}} />
+          <div style={{textAlign: 'center'}}>
+            <p className="assessment-submit-modal-message" style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: 8 }}>
+            Bạn có chắc chắn muốn nộp bài? Sau khi nộp, <strong>bạn sẽ không thể chỉnh sửa câu trả lời nữa</strong>.
+            </p>
+          </div>
+        </div>
       </Modal>
     </div>
   )
 }
-

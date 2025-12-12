@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
+import { useParams } from 'react-router-dom'
 import type React from 'react'
 import type { Node } from '@xyflow/react'
 import type { RoadmapFlowNodeData } from '../mappers/roadmapViewFlowMapper'
 import type { AssessmentInfo } from '../types'
 import { getIconComponent } from '../utils/iconMapper'
 import { ROADMAP_MESSAGES } from '../constants/messages'
-import { getAssessmentOverview } from '../services/assessmentService'
+import { mapApiResponseToAssessmentInfo } from '../services/assessmentService'
+import type { AssessmentOverviewApiData } from '../types'
 import { AssessmentOverviewModal } from './AssessmentOverviewModal'
 import './NodeDetailModal.css'
 
@@ -19,37 +21,51 @@ export function NodeDetailModal({
   onClose,
 }: NodeDetailModalProps): React.ReactElement | null {
   // All hooks must be called before any early returns
+  const { id: roadmapIdParam } = useParams<{ id: string }>()
   const [showPreAssessment, setShowPreAssessment] = useState(false)
   const [assessment, setAssessment] = useState<AssessmentInfo | null>(null)
   const [loadingAssessment, setLoadingAssessment] = useState(false)
 
   // Load assessment overview when opening pre-assessment modal
   useEffect(() => {
-    if (!node) return // Early return inside useEffect is OK
+    if (!node || !roadmapIdParam || !showPreAssessment) {
+      // Reset assessment when modal is closed
+      if (!showPreAssessment) {
+        setAssessment(null)
+        setLoadingAssessment(false)
+      }
+      return
+    }
     
-    if (showPreAssessment && !assessment && !loadingAssessment) {
-      const loadAssessment = async () => {
+    // Load assessment when modal opens
+    if (showPreAssessment && !loadingAssessment) {
+      const loadAssessment = () => {
         setLoadingAssessment(true)
         try {
-          // Generate assessment ID from node ID
-          const nodeIdStr = node.id.toString()
-          const match = nodeIdStr.match(/\d+/)
-          const assessmentId = match ? parseInt(match[0], 10) : 1
+          // Check if assessment overview is already available in node data
+          const assessmentOverview = node.data.assessmentOverview as AssessmentOverviewApiData | null | undefined
           
-          const nodeName = node.data.name || node.data.label
-          const assessmentData = await getAssessmentOverview(assessmentId, nodeName)
-          setAssessment(assessmentData)
+          if (assessmentOverview) {
+            // Use assessment overview from node data (already loaded from API)
+            const assessmentData = mapApiResponseToAssessmentInfo(assessmentOverview)
+            setAssessment(assessmentData)
+            setLoadingAssessment(false)
+          } else {
+            // This should not happen if API is working correctly
+            setAssessment(null)
+            setLoadingAssessment(false)
+            throw new Error('Assessment overview not available. Please ensure the node has an assessment configured.')
+          }
         } catch (error) {
           console.error('Error loading assessment overview:', error)
-          // Fallback to null, AssessmentOverviewModal will handle null case
-        } finally {
+          setAssessment(null)
           setLoadingAssessment(false)
         }
       }
       loadAssessment()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showPreAssessment, node])
+  }, [showPreAssessment, node, roadmapIdParam])
 
   // Early return after all hooks
   if (!node) return null
@@ -126,6 +142,8 @@ export function NodeDetailModal({
             <button
               className="node-detail-modal-assessment-btn"
               onClick={() => {
+                // Reset assessment when opening modal to trigger fresh load
+                setAssessment(null)
                 setShowPreAssessment(true)
               }}
             >

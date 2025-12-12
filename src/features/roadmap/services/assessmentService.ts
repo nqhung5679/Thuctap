@@ -12,76 +12,35 @@ import type {
 } from '../types'
 
 /**
- * Generate fake assessment overview data
- * This will be replaced with actual API call when backend is ready
- */
-function generateFakeAssessmentOverview(
-  id: number,
-  nodeName?: string
-): AssessmentOverviewApiResponse {
-  return {
-    success: true,
-    data: {
-      assessment: {
-        id,
-        name: nodeName ? `Bài kiểm tra: ${nodeName}` : `Bài kiểm tra #${id}`,
-        description:
-          'Bài kiểm tra này giúp bạn đánh giá kiến thức và kỹ năng của mình về chủ đề này.',
-        assessment_type: 'standard',
-        duration: 30, // 30 phút
-        max_score: 100,
-        passed_score: 70,
-      },
-      questions_count: 20,
-      stats: {
-        total_sessions: 3,
-        pass_rate: 75.5,
-      },
-    },
-    error: null,
-  }
-}
-
-/**
- * Hardcoded values - không có trong API response
- * Các giá trị này sẽ được fix cứng vì API không cung cấp
- */
-const HARDCODED_QUESTION_TYPES = ['Trắc nghiệm', 'Đúng/Sai', 'Điền vào chỗ trống']
-
-const HARDCODED_INSTRUCTIONS = [
-  'Đọc kỹ câu hỏi trước khi trả lời',
-  'Bạn có thể quay lại và sửa câu trả lời trước khi nộp bài',
-  'Kiểm tra lại tất cả câu trả lời trước khi nộp bài',
-]
-
-const HARDCODED_IMPORTANT_NOTES = [
-  'Hệ thống sẽ tự động nộp bài khi hết giờ',
-  'Không được mở tab khác hoặc rời khỏi trang trong khi làm bài',
-  'Kết quả sẽ được hiển thị ngay sau khi nộp bài',
-]
-
-/**
  * Map API response to AssessmentInfo
- * Chỉ lấy dữ liệu từ API, các phần còn lại được hardcode
+ * Chỉ lấy dữ liệu từ API, không có hardcode
  */
-function mapApiResponseToAssessmentInfo(
-  apiData: AssessmentOverviewApiData,
-  nodeName?: string
+export function mapApiResponseToAssessmentInfo(
+  apiData: AssessmentOverviewApiData
 ): AssessmentInfo {
+  // Parse duration from string to number (BE returns duration as string)
+  const duration = typeof apiData.assessment.duration === 'string' 
+    ? parseInt(apiData.assessment.duration, 10) 
+    : apiData.assessment.duration || 30
+
+  // Calculate passing score percentage (passedScore / maxScore * 100)
+  const maxScore = apiData.assessment.score || 100
+  const passedScore = apiData.assessment.passedScore || 0
+  const passingScorePercent = maxScore > 0 ? Math.round((passedScore / maxScore) * 100) : 0
+
   return {
     id: apiData.assessment.id,
     title: apiData.assessment.name,
     metadata: {
-      duration: apiData.assessment.duration, // Từ API
-      questionCount: apiData.questions_count, // Từ API
-      questionTypes: HARDCODED_QUESTION_TYPES, // Hardcode
-      passingScore: apiData.assessment.passed_score, // Từ API
-      // difficulty không có trong API, không set
+      duration: duration, // Từ API
+      questionCount: apiData.questionCount, // Từ API
+      questionTypes: [], // Không có trong API, để empty array
+      passingScore: passingScorePercent, // Tính từ passedScore / maxScore
     },
-    instructions: HARDCODED_INSTRUCTIONS, // Hardcode
-    importantNotes: HARDCODED_IMPORTANT_NOTES, // Hardcode
+    instructions: [], // Không có trong API, để empty array
+    importantNotes: [], // Không có trong API, để empty array
     history: {
-      attemptCount: apiData.stats.total_sessions, // Từ API
+      attemptCount: apiData.stats?.totalSessions || 0, // Từ API
       // highestScore và lastAttemptDate không có trong API, không set
     },
   }
@@ -89,32 +48,43 @@ function mapApiResponseToAssessmentInfo(
 
 /**
  * Get assessment overview
- * GET /api/assessments/{id}/overview
+ * GET /api/roadmaps/{roadmapId}/assessments/{assessmentId}/overview
  * 
- * Currently returns fake data. When backend is ready, uncomment the API call
- * and remove the fake data generation.
+ * @param roadmapId - Roadmap ID
+ * @param assessmentId - Assessment ID
  */
 export async function getAssessmentOverview(
-  id: number,
-  nodeName?: string
+  roadmapId: number,
+  assessmentId: number
 ): Promise<AssessmentInfo> {
-  // TODO: Uncomment when backend is ready
-  // try {
-  //   const endpoint = API_ENDPOINTS.ASSESSMENT.OVERVIEW.replace(':id', id.toString())
-  //   const response = await get<AssessmentOverviewApiResponse>(endpoint)
-  //
-  //   if (!response.success || !response.data) {
-  //     throw new Error('Failed to fetch assessment overview')
-  //   }
-  //
-  //   return mapApiResponseToAssessmentInfo(response.data, nodeName)
-  // } catch (error) {
-  //   console.error('Error fetching assessment overview:', error)
-  //   throw error
-  // }
+  // Validate parameters
+  if (!roadmapId || isNaN(roadmapId) || roadmapId <= 0) {
+    throw new Error(`Invalid roadmapId: ${roadmapId}`)
+  }
+  if (!assessmentId || isNaN(assessmentId) || assessmentId <= 0) {
+    throw new Error(`Invalid assessmentId: ${assessmentId}`)
+  }
+  
+  try {
+    const endpoint = API_ENDPOINTS.ASSESSMENT.OVERVIEW
+      .replace(':roadmapId', roadmapId.toString())
+      .replace(':assessmentId', assessmentId.toString())
+    
+    // Verify the endpoint was replaced correctly
+    if (endpoint.includes(':roadmapId') || endpoint.includes(':assessmentId')) {
+      throw new Error(`Endpoint replacement failed: ${endpoint}. roadmapId: ${roadmapId}, assessmentId: ${assessmentId}`)
+    }
+    
+    const response = await get<AssessmentOverviewApiResponse>(endpoint)
 
-  // Fake data for now
-  const fakeResponse = generateFakeAssessmentOverview(id, nodeName)
-  return mapApiResponseToAssessmentInfo(fakeResponse.data, nodeName)
+    if (!response.success || !response.data) {
+      throw new Error('Failed to fetch assessment overview')
+    }
+
+    return mapApiResponseToAssessmentInfo(response.data)
+  } catch (error) {
+    console.error('Error fetching assessment overview:', error)
+    throw error
+  }
 }
 

@@ -39,7 +39,12 @@ export const API_ENDPOINTS = {
     UPLOAD: '/api/upload/:bucket',
   },
   ASSESSMENT: {
-    OVERVIEW: '/api/assessments/:id/overview',
+    OVERVIEW: '/api/roadmaps/:roadmapId/assessments/:assessmentId/overview',
+    START_SESSION: '/api/sessions/start',
+    GET_SESSION: '/api/sessions/:session_key',
+    SUBMIT_SESSION: '/api/sessions/:session_key/submit',
+    HISTORY: '/api/sessions/history',
+    HISTORY_DETAIL: '/api/sessions/history/:session_id',
   },
 } as const
 
@@ -57,6 +62,7 @@ export const ROUTES = {
     ROADMAP_VIEW: '/user/roadmap/:id',
     TAGS: '/user/tags',
     ASSESSMENT_PAGE: '/user/assessment/:id',
+    ASSESSMENT_RESULT: '/user/assessment/:id/result',
   },
   // Legacy routes (for backward compatibility)
   DASHBOARD: '/user/dashboard',
