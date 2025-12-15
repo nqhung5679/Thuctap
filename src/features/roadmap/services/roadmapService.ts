@@ -167,15 +167,26 @@ export async function getRoadmapView(
     const response = await get<RoadmapViewApiResponse>(url)
     return response
   } catch (error: unknown) {
-    // Handle 404 and other errors gracefully
+    // Handle 404 and 403 errors gracefully
     const httpError = error as { response?: { status?: number; data?: unknown } }
-    if (httpError?.response?.status === 404) {
+    const status = httpError?.response?.status
+    
+    if (status === 404) {
       return {
         success: false,
         data: null,
         message: 'Roadmap builder data not found',
       } as RoadmapViewApiResponse
     }
+    
+    if (status === 403) {
+      return {
+        success: false,
+        data: null,
+        message: 'Forbidden: You do not have permission to access this roadmap',
+      } as RoadmapViewApiResponse
+    }
+    
     // Re-throw other errors
     throw error
   }

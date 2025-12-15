@@ -97,6 +97,16 @@ export interface RoadmapJson {
   edges: RoadmapEdge[]
 }
 
+// Resource Response from Backend
+export interface ResourceResponse {
+  id: number
+  name: string
+  resource_type: string
+  resource_url: string
+  created_at?: string
+  updated_at?: string
+}
+
 // Roadmap View API Types
 export interface RoadmapViewApiNode {
   node_key: string
@@ -107,6 +117,7 @@ export interface RoadmapViewApiNode {
   position_y: number
   parent_node_key: string | null
   data_json: Record<string, unknown> | null
+  resources?: ResourceResponse[]
 }
 
 export interface RoadmapViewApiEdge {

@@ -1,8 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { RoadmapFlowNodeData } from '../mappers/roadmapViewFlowMapper'
 import { getIconComponent } from '../utils/iconMapper'
 import { ROADMAP_MESSAGES } from '../constants/messages'
-import { getNodeResources, type Resource } from '../services/mockResourceService'
+import {
+  mapResourceResponseToResource,
+  type Resource,
+} from '../services/resourceService'
+import {
+  getNodeComments,
+  formatRelativeTime,
+  getCommentAvatarColor,
+  type Comment,
+} from '../services/mockCommentService'
 import './NodeDetailModal.css'
 
 interface NodeDetailModalProps {
@@ -16,25 +25,34 @@ export function NodeDetailModal({
   nodeKey,
   onClose,
 }: NodeDetailModalProps): React.ReactElement | null {
-  const [resources, setResources] = useState<Resource[]>([])
-  const [loadingResources, setLoadingResources] = useState<boolean>(false)
+  const [comments, setComments] = useState<Comment[]>([])
+  const [loadingComments, setLoadingComments] = useState<boolean>(false)
+
+  // Get resources from node data (from API)
+  const resources = useMemo<Resource[]>(() => {
+    if (!node?.resources || node.resources.length === 0) {
+      return []
+    }
+    return node.resources.map(mapResourceResponseToResource)
+  }, [node?.resources])
 
   useEffect(() => {
     if (node && nodeKey) {
-      setLoadingResources(true)
-      getNodeResources(nodeKey, node.name || node.label)
+      // Load comments (still using mock for now)
+      setLoadingComments(true)
+      getNodeComments(nodeKey, node.name || node.label)
         .then((data) => {
-          setResources(data)
+          setComments(data)
         })
         .catch((error) => {
-          console.error('Error loading resources:', error)
-          setResources([])
+          console.error('Error loading comments:', error)
+          setComments([])
         })
         .finally(() => {
-          setLoadingResources(false)
+          setLoadingComments(false)
         })
     } else {
-      setResources([])
+      setComments([])
     }
   }, [node, nodeKey])
 
@@ -95,53 +113,86 @@ export function NodeDetailModal({
           {hasResources && (
             <div className="node-detail-modal-section">
               <h3 className="node-detail-modal-section-title">Resources:</h3>
-              {loadingResources ? (
-                <div>Loading resources...</div>
-              ) : (
-                <div className="node-detail-modal-resources">
-                  <ul>
-                    {resources.map((resource) => {
-                      const typeInfo = getResourceTypeInfo(resource.type)
-                      return (
-                        <li key={resource.id} className="node-detail-modal-resource-item">
-                          <span
-                            className="node-detail-modal-resource-type"
-                            style={{ backgroundColor: typeInfo.color }}
-                          >
-                            {typeInfo.label}
-                          </span>
-                          <a
-                            href={resource.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="node-detail-modal-resource-link"
-                          >
-                            {resource.title}
-                          </a>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )}
+              <div className="node-detail-modal-resources">
+                <ul>
+                  {resources.map((resource) => {
+                    const typeInfo = getResourceTypeInfo(resource.type)
+                    return (
+                      <li key={resource.id} className="node-detail-modal-resource-item">
+                        <span
+                          className="node-detail-modal-resource-type"
+                          style={{ backgroundColor: typeInfo.color }}
+                        >
+                          {typeInfo.label}
+                        </span>
+                        <a
+                          href={resource.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="node-detail-modal-resource-link"
+                        >
+                          {resource.title}
+                        </a>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             </div>
           )}
 
           <div className="node-detail-modal-section">
             <h3 className="node-detail-modal-section-title">Community</h3>
             <div className="node-detail-modal-community">
-              <div className="node-detail-modal-comment">
-                <div className="node-detail-modal-comment-avatar">U</div>
-                <div className="node-detail-modal-comment-content">
-                  <div className="node-detail-modal-comment-text">
-                    Comment comment comment comment comment comment comment comment comment comment
-                  </div>
-                  <div className="node-detail-modal-comment-reply">
-                    <div className="node-detail-modal-comment-avatar">U</div>
+              {loadingComments ? (
+                <div className="node-detail-modal-loading">Đang tải bình luận...</div>
+              ) : comments.length > 0 ? (
+                comments.map((comment) => (
+                  <div key={comment.id} className="node-detail-modal-comment">
+                    <div
+                      className="node-detail-modal-comment-avatar"
+                      style={{ backgroundColor: getCommentAvatarColor(comment.userId) }}
+                    >
+                      {comment.avatar}
+                    </div>
                     <div className="node-detail-modal-comment-content">
-                      <div className="node-detail-modal-comment-text">
-                        Reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply reply
+                      <div className="node-detail-modal-comment-header">
+                        <span className="node-detail-modal-comment-author">{comment.userName}</span>
+                        <span className="node-detail-modal-comment-time">
+                          {formatRelativeTime(comment.createdAt)}
+                        </span>
                       </div>
+                      <div className="node-detail-modal-comment-text">{comment.content}</div>
+                      {comment.replies.length > 0 && (
+                        <div className="node-detail-modal-comment-replies">
+                          {comment.replies.map((reply) => (
+                            <div key={reply.id} className="node-detail-modal-comment-reply">
+                              <div
+                                className="node-detail-modal-comment-avatar"
+                                style={{ backgroundColor: getCommentAvatarColor(reply.userId) }}
+                              >
+                                {reply.avatar}
+                              </div>
+                              <div className="node-detail-modal-comment-content">
+                                <div className="node-detail-modal-comment-header">
+                                  <span className="node-detail-modal-comment-author">
+                                    {reply.userName}
+                                  </span>
+                                  <span className="node-detail-modal-comment-time">
+                                    {formatRelativeTime(reply.createdAt)}
+                                  </span>
+                                </div>
+                                <div className="node-detail-modal-comment-text">{reply.content}</div>
+                                <input
+                                  type="text"
+                                  className="node-detail-modal-comment-input"
+                                  placeholder="Reply..."
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <input
                         type="text"
                         className="node-detail-modal-comment-input"
@@ -149,15 +200,21 @@ export function NodeDetailModal({
                       />
                     </div>
                   </div>
+                ))
+              ) : (
+                <div className="node-detail-modal-empty-comments">
+                  Chưa có bình luận nào. Hãy là người đầu tiên bình luận!
                 </div>
-              </div>
+              )}
               <div className="node-detail-modal-comment">
-                <div className="node-detail-modal-comment-avatar">U</div>
+                <div className="node-detail-modal-comment-avatar" style={{ backgroundColor: '#9ca3af' }}>
+                  +
+                </div>
                 <div className="node-detail-modal-comment-content">
                   <input
                     type="text"
                     className="node-detail-modal-comment-input"
-                    placeholder="Comment..."
+                    placeholder="Viết bình luận..."
                   />
                 </div>
               </div>

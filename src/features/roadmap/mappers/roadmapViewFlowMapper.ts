@@ -3,6 +3,7 @@ import type {
   RoadmapViewApiData,
   RoadmapViewApiNode,
   RoadmapViewApiEdge,
+  ResourceResponse,
 } from '../types'
 import {
   ROADMAP_EDGE_COLOR,
@@ -25,6 +26,7 @@ export type RoadmapFlowNodeData = {
   nodeKind: RoadmapFlowNodeKind
   parentNodeKey: string | null
   rawDataJson: Record<string, unknown> | null
+  resources?: ResourceResponse[]
 }
 
 export type RoadmapFlowEdgeData = {
@@ -74,6 +76,7 @@ function mapApiNodesToFlowNodes(
         nodeKind,
         parentNodeKey: apiNode.parent_node_key,
         rawDataJson: apiNode.data_json ?? null,
+        resources: apiNode.resources ?? [],
       },
     }
   })

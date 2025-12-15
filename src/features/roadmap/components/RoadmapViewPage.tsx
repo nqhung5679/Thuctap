@@ -55,6 +55,17 @@ export default function RoadmapViewPage(): React.ReactElement {
             return
           }
           
+          // Xử lý lỗi 403 Forbidden
+          const isForbidden = response.success === false && 
+            (response.message?.toLowerCase().includes('forbidden') || 
+             response.message?.toLowerCase().includes('permission'))
+          
+          if (isForbidden) {
+            // Set error message để hiển thị thông báo lỗi quyền truy cập
+            setError(ROADMAP_MESSAGES.FORBIDDEN_DESCRIPTION)
+            return
+          }
+          
           const errorMessage =
             response.success === false
               ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
@@ -91,10 +102,14 @@ export default function RoadmapViewPage(): React.ReactElement {
   }
 
   if (error) {
+    // Kiểm tra nếu là lỗi 403 để hiển thị tiêu đề phù hợp
+    const isForbidden = error.toLowerCase().includes('permission') || 
+                       error.toLowerCase().includes('quyền')
+    
     return (
       <div className="roadmap-view-container">
         <Alert
-          message={ROADMAP_MESSAGES.ERROR_TITLE}
+          message={isForbidden ? ROADMAP_MESSAGES.FORBIDDEN_TITLE : ROADMAP_MESSAGES.ERROR_TITLE}
           description={error}
           type="error"
           showIcon

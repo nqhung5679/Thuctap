@@ -1,22 +1,18 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 // 2. Third-party libraries
-import { Card, Input, Select, Button, Row, Col, Empty, Tag, Space, Dropdown, Alert, Pagination, Skeleton } from 'antd'
-import { SearchOutlined, FilterOutlined, AppstoreOutlined, TagsOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons'
+import { Card, Button, Row, Col, Empty, Tag, Space, Alert, Pagination, Skeleton } from 'antd'
+import { FilterOutlined, ReloadOutlined, ClearOutlined } from '@ant-design/icons'
 
-import type { Roadmap, Category } from '../types'
-import { getRoadmaps, getCategories } from '../services'
-import { getTags } from '@/features/tag/services'
-import type { Tag as TagType } from '@/features/tag/types'
-import { useFormError } from '@/shared/hooks'
+import type { Roadmap } from '../types'
+import { useFilter, useRoadmapData } from '@/shared/contexts'
+import { CategoryFilter, TagFilter, SearchFilter } from '@/shared/components'
 import { CATEGORY_COLORS } from '../constants'
 import { ROUTES } from '@/shared/constants'
 import { normalizeImageUrl } from '@/shared/utils'
 
 import './RoadmapList.css'
-
-const { Option } = Select
 
 // Default roadmap image placeholder
 const DEFAULT_ROADMAP_IMAGE = '/it-logo-design-concept-4_392149-5.avif'
@@ -27,21 +23,36 @@ const DEFAULT_ROADMAP_IMAGE = '/it-logo-design-concept-4_392149-5.avif'
  */
 function RoadmapList(): React.ReactElement {
   const navigate = useNavigate()
-  const [searchText, setSearchText] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string | number>('All')
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const [tagDropdownOpen, setTagDropdownOpen] = useState<boolean>(false)
-  const [tempSelectedCategory, setTempSelectedCategory] = useState<string | number>('All')
-  const [tempSelectedTags, setTempSelectedTags] = useState<string[]>([])
-  const [loading, setLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
+  
+  // Use FilterContext for shared filter state (lifting state up)
+  const {
+    filterState,
+    setSearchText,
+    setSelectedCategory,
+    setSelectedTags,
+    clearFilters,
+  } = useFilter()
+
+  // Use RoadmapDataContext for cached roadmap, category, and tag data
+  const {
+    roadmaps,
+    loadingRoadmaps,
+    roadmapsError,
+    loadRoadmaps,
+    categories,
+    loadingCategories,
+    tags: availableTags,
+    loadingTags,
+  } = useRoadmapData()
+
+  const { searchText, selectedCategory, selectedTags } = filterState
+
   const [currentPage, setCurrentPage] = useState<number>(1)
   const pageSize = 9
-  const { handleError } = useFormError()
 
-  const [roadmaps, setRoadmaps] = useState<Roadmap[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [availableTags, setAvailableTags] = useState<TagType[]>([])
+  // Use loading and error from RoadmapDataContext
+  const loading = loadingRoadmaps
+  const error = roadmapsError
 
   // Category colors mapping - fallback to default colors if not found
   const categoryColors: Record<string, string> = {
@@ -93,74 +104,12 @@ function RoadmapList(): React.ReactElement {
     YAML: '#cb171e',
   }
 
-  // Load roadmaps from API service (chỉ load một lần, filter sẽ làm client-side)
-  const loadRoadmaps = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      // Load tất cả roadmaps, không filter ở đây
-      // Filter sẽ được thực hiện client-side
-      const response = await getRoadmaps()
-      if (response.success && response.data) {
-        console.log(`[RoadmapList] Loaded ${response.data.length} roadmaps from API`)
-        setRoadmaps(response.data)
-      } else {
-        const errorMessage = response.error?.status === 401 
-          ? 'Please log in to view roadmaps' 
-          : response.error?.message || 'Failed to load roadmaps'
-        setError(errorMessage)
-      }
-    } catch (err: any) {
-      console.error('Error loading roadmaps:', err)
-      const errorMessage = err?.status === 401 || err?.response?.status === 401
-        ? 'Please log in to view roadmaps'
-        : err?.message || 'Failed to load roadmaps'
-      handleError(err, errorMessage)
-      setError(errorMessage)
-    } finally {
-      setLoading(false)
-    }
-  }, [handleError])
-
-  // Load categories from API
-  const loadCategories = useCallback(async () => {
-    try {
-      const categoriesData = await getCategories()
-      setCategories(categoriesData)
-    } catch (err) {
-      console.error('Error loading categories:', err)
-    }
-  }, [])
-
-  // Load tags from API
-  const loadTags = useCallback(async () => {
-    try {
-      const tagsResponse = await getTags()
-      if (tagsResponse.success && tagsResponse.data) {
-        setAvailableTags(tagsResponse.data)
-      } else {
-        console.error('Failed to fetch tags:', tagsResponse.error)
-        setAvailableTags([])
-      }
-    } catch (err) {
-      console.error('Error loading tags:', err)
-      setAvailableTags([])
-    }
-  }, [])
-
   // Load roadmaps, categories và tags khi component mount
   useEffect(() => {
     loadRoadmaps()
-    loadCategories()
-    loadTags()
+    // Categories and tags are loaded by FilterProviderWithData or RoadmapDataProvider
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // Chỉ chạy một lần khi mount
-
-  
-  // Get all tags from API (use tag names for display)
-  const allTags = useMemo(() => {
-    return availableTags.map(tag => tag.name).sort()
-  }, [availableTags])
 
   // Filter roadmaps client-side với searchText, category và tags
   // Tags: Logic OR - roadmap chỉ cần có 1 trong các tags đã chọn là sẽ hiển thị
@@ -218,58 +167,27 @@ function RoadmapList(): React.ReactElement {
     setCurrentPage(1)
   }
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    setSearchText(e.target.value)
+  const handleSearchChange = (value: string): void => {
+    setSearchText(value)
     if (currentPage !== 1) {
       setCurrentPage(1)
     }
   }
 
-  const handleCategoryChange = (value: string): void => {
-    if (!value || value === 'All') {
-      setTempSelectedCategory('All')
-      setSelectedCategory('All')
-      return
-    }
-    // Find category by name and use its ID
-    const category = categories.find(cat => cat.name === value)
-    if (category) {
-      setTempSelectedCategory(category.id)
-    } else {
-      setTempSelectedCategory('All')
-    }
+  const handleCategoryChange = (value: string | number): void => {
+    setSelectedCategory(value)
+    setCurrentPage(1)
   }
 
-  const handleTagToggle = (tag: string): void => {
-    setTempSelectedTags((prev) => {
-      if (prev.includes(tag)) {
-        return prev.filter((t) => t !== tag)
-      }
-      return [...prev, tag]
-    })
-  }
-
-  const handleClearAllTags = (): void => {
-    setTempSelectedTags([])
-    setSelectedTags([])
-  }
-
-  const handleTagDropdownOpenChange = (open: boolean): void => {
-    setTagDropdownOpen(open)
+  const handleTagsChange = (tags: string[]): void => {
+    setSelectedTags(tags)
+    setCurrentPage(1)
   }
 
   const handleApplyFilters = (): void => {
-    setSelectedCategory(tempSelectedCategory)
-    setSelectedTags(tempSelectedTags)
+    // Filters are already applied through context, just reset page
     setCurrentPage(1)
-    setTagDropdownOpen(false)
   }
-
-  // Sync temp states with selected states when selected states change
-  useEffect(() => {
-    setTempSelectedCategory(selectedCategory)
-    setTempSelectedTags(selectedTags)
-  }, [selectedCategory, selectedTags])
 
   const handleRoadmapClick = (roadmapId: number): void => {
     // Navigate to roadmap view page (read-only mode)
@@ -277,15 +195,11 @@ function RoadmapList(): React.ReactElement {
   }
 
   const handleRetry = (): void => {
-    loadRoadmaps()
+    loadRoadmaps(true) // Force refresh
   }
 
   const handleClearFilters = (): void => {
-    setSearchText('')
-    setSelectedCategory('All')
-    setSelectedTags([])
-    setTempSelectedCategory('All')
-    setTempSelectedTags([])
+    clearFilters()
     setCurrentPage(1)
   }
 
@@ -409,121 +323,37 @@ function RoadmapList(): React.ReactElement {
 
   return (
     <div className="roadmap-list-container">
-      {/* Filter Section */}
+      {/* Filter Section - Using shared filter components */}
       <div className="roadmap-list-filters">
         <Row gutter={[16, 16]} align="middle">
           <Col xs={24} sm={8} md={6} lg={5} xl={4}>
-            <Select
-              placeholder="Category"
-              className="filter-select"
-              value={tempSelectedCategory === 'All' ? undefined : categories.find(cat => cat.id === tempSelectedCategory)?.name}
+            <CategoryFilter
+              categories={categories}
+              value={selectedCategory}
               onChange={handleCategoryChange}
-              suffixIcon={<AppstoreOutlined />}
-              size="large"
-              allowClear
+              loading={loadingCategories || loading}
               disabled={loading}
-              onClear={() => {
-                setTempSelectedCategory('All')
-                setSelectedCategory('All')
-              }}
-              loading={categories.length === 0}
-            >
-              {categories.map((cat) => (
-                <Option key={cat.id} value={cat.name}>
-                  {cat.name}
-                </Option>
-              ))}
-            </Select>
+            />
           </Col>
           <Col xs={24} sm={8} md={6} lg={5} xl={4}>
-            <Dropdown
-              open={tagDropdownOpen}
-              onOpenChange={handleTagDropdownOpenChange}
-              trigger={['click']}
-              placement="bottomLeft"
-              overlayClassName="tags-dropdown"
+            <TagFilter
+              tags={availableTags}
+              selectedTags={selectedTags}
+              onTagsChange={handleTagsChange}
+              loading={loadingTags || loading}
               disabled={loading}
-              popupRender={() => (
-                <div className="tags-dropdown-content">
-                  <div className="tags-dropdown-header">
-                    <span className="tags-dropdown-title">Select Tags</span>
-                    {tempSelectedTags.length > 0 && (
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={handleClearAllTags}
-                        className="tags-clear-all"
-                      >
-                        Clear all
-                      </Button>
-                    )}
-                  </div>
-                  <div className="tags-section">
-                    <Space size={[8, 8]} wrap className="tags-container">
-                      {allTags.map((tag) => {
-                        const isSelected = tempSelectedTags.includes(tag)
-                        const tagColor = skillTagColors[tag] || '#8c8c8c'
-                        return (
-                          <Tag
-                            key={tag}
-                            className={`tag-item ${isSelected ? 'tag-item-selected' : ''}`}
-                            onClick={() => handleTagToggle(tag)}
-                            style={{ 
-                              cursor: 'pointer', 
-                              margin: 0,
-                              '--tag-color': tagColor
-                            } as React.CSSProperties}
-                          >
-                            {tag}
-                          </Tag>
-                        )
-                      })}
-                    </Space>
-                  </div>
-                  {tempSelectedTags.length > 0 && (
-                    <div className="tags-selected-info">
-                      <span>{tempSelectedTags.length} tag{tempSelectedTags.length > 1 ? 's' : ''} selected</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            >
-              <div className="tags-dropdown-trigger">
-                <div className="tags-select-display">
-                  <span className="tags-placeholder">
-                    Tags
-                  </span>
-                  <TagsOutlined className="tags-suffix-icon" />
-                </div>
-              </div>
-            </Dropdown>
+              tagColors={skillTagColors}
+            />
           </Col>
           <Col xs={24} sm={24} md={8} lg={10} xl={12}>
-            <Space.Compact className="filter-search-compact">
-              <Input
-                placeholder="Search roadmaps..."
-                allowClear
-                size="large"
-                value={searchText}
-                onChange={handleSearchChange}
-                onPressEnter={(e) => handleSearch((e.target as HTMLInputElement).value)}
-                onClear={() => {
-                  setSearchText('')
-                  setCurrentPage(1)
-                }}
-                className="filter-search"
-                disabled={loading}
-              />
-              <Button
-                type="primary"
-                size="large"
-                icon={<SearchOutlined />}
-                onClick={() => handleSearch(searchText)}
-                disabled={loading}
-              >
-                Search
-              </Button>
-            </Space.Compact>
+            <SearchFilter
+              value={searchText}
+              onChange={handleSearchChange}
+              onSearch={handleSearch}
+              loading={loading}
+              disabled={loading}
+              placeholder="Search roadmaps..."
+            />
           </Col>
           <Col xs={24} sm={24} md={4} lg={4} xl={4}>
             <Button
