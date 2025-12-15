@@ -1,14 +1,3 @@
-/**
- * Session API Service
- * 
- * Mock API Service Layer cho module Session/Assessment
- * 
- * Pattern: Sử dụng flag USE_MOCK_API để switch giữa mock và real API
- * - Khi USE_MOCK_API = true: Trả về fake data với simulated latency
- * - Khi USE_MOCK_API = false: Gọi API thật qua fetch/axios
- * 
- * Để test error cases, sửa các hàm generateFake* để throw error hoặc return error response
- */
 
 import { get, post } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
@@ -20,684 +9,544 @@ import type {
   SubmitAssessmentApiResponse,
   SessionHistoryApiResponse,
   SessionHistoryDetailApiResponse,
+  SessionQuestionItem,
+  SessionQuestionOption,
+  ApiResponse,
 } from '../types'
 
-// ============================================
-// Configuration: Mock API Flag
-// ============================================
-/**
- * Flag để switch giữa Mock API và Real API
- * 
- * Cách sử dụng:
- * 1. Development: Set USE_MOCK_API = true (hoặc từ env: import.meta.env.VITE_USE_MOCK_API === 'true')
- * 2. Production: Set USE_MOCK_API = false để gọi API thật
- * 
- * Hoặc có thể set từ .env file:
- * VITE_USE_MOCK_API=true
- */
-const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API === 'true' || true // Default: true (mock mode)
 
-// ============================================
-// Helper: Simulate Network Latency
-// ============================================
-/**
- * Simulate network delay để test loading states
- * 
- * @param ms - Delay time in milliseconds (default: 500-1000ms random)
- * @returns Promise that resolves after delay
- */
-const simulateLatency = (ms: number = Math.random() * 500 + 500): Promise<void> => {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+interface BackendSessionStartResponse {
+  sessionId: number
+  assessmentId: number
+  assessmentName: string
+  userId: number
+  sessionKey: string
+  timeLimitMinutes: number
+  startedAt: string // ISO 8601
+  status: string
+  remainingSeconds: number
 }
 
-// ============================================
-// Mock Data Generators
-// ============================================
+interface BackendClientOption {
+  id: number
+  text: string
+}
+
+interface BackendQuestion {
+  id: number
+  questionContent: string
+  score: number
+  questionType: string
+  options?: BackendClientOption[]
+}
+
+interface BackendUserAnswerState {
+  questionId: number
+  submittedData?: {
+    selectedOptionId?: number
+    selectedOptionIds?: number[]
+    textAnswer?: string
+  }
+  isFlagged?: boolean
+  isAnswered?: boolean
+}
+
+interface BackendExamPageResponse {
+  questions: BackendQuestion[]
+  all_question_ids: number[]
+  sessionState: Record<number, BackendUserAnswerState>
+  remainingSeconds: number
+}
+
+interface BackendSessionAnswerResponse {
+  id: number
+  questionId: number
+  userAnswerJson: {
+    selectedOptionId?: number
+    selectedOptionIds?: number[]
+    textAnswer?: string
+  }
+  isFlagged?: boolean
+  isCorrectCalculated?: boolean
+  scoreEarned?: number
+  correctAnswerJson?: {
+    selectedOptionId?: number
+    selectedOptionIds?: number[]
+    textAnswer?: string
+  }
+  explanation?: string
+  gradedById?: number | null
+}
+
+interface BackendSessionResponse {
+  sessionId: number
+  assessmentId: number
+  assessmentName: string
+  userId: number
+  sessionKey: string
+  maxScore: number
+  timeTaken?: number
+  timeLimitMinutes: number
+  startedAt: string
+  submittedAt?: string
+  status: string
+  finalScore?: number
+  userAnswers: BackendSessionAnswerResponse[]
+  remainingSeconds: number
+}
+
 
 /**
- * Generate fake session start response
- * 
- * Để test error case:
- * - Throw error: throw new Error('Failed to start session')
- * - Return error response: return { success: false, message: '...', data: null, error: '...' }
+ * Map Backend SessionStartResponse -> Frontend SessionStartApiResponse
  */
-function generateFakeSessionStart(assessmentId: number): SessionStartApiResponse {
-  const sessionId = 100 + assessmentId
-  const timestamp = Date.now()
-  const randomToken = Math.random().toString(36).substring(2, 15).toUpperCase()
-  const sessionKey = `SESSION_${assessmentId}_${timestamp}_${randomToken}`
-
+function mapBackendStartResponse(backend: BackendSessionStartResponse): SessionStartApiResponse {
   return {
     success: true,
     message: 'Session started successfully',
     data: {
-      id: sessionId,
-      assessment_id: assessmentId,
-      user_id: 12345,
-      session_key: sessionKey,
-      time_limit_minutes: 30,
-      started_at: new Date().toISOString(),
+      id: backend.sessionId,
+      assessment_id: backend.assessmentId,
+      user_id: backend.userId,
+      session_key: backend.sessionKey,
+      time_limit_minutes: backend.timeLimitMinutes,
+      started_at: backend.startedAt,
+      remaining_seconds: backend.remainingSeconds || undefined,
     },
     error: null,
   }
 }
 
-/**
- * Generate fake session questions
- * 
- * Để test error case:
- * - Throw error: throw new Error('Session not found')
- * - Return error response: return { success: false, data: null, error: 'Session expired' }
- */
-function generateFakeSessionQuestions(
-  sessionKey: string,
-  assessmentTitle?: string
-): SessionDetailApiResponse {
-  // Extract session ID from session key (fake logic)
-  const sessionIdMatch = sessionKey.match(/SESSION_(\d+)_/)
-  const sessionId = sessionIdMatch && sessionIdMatch[1] ? parseInt(sessionIdMatch[1], 10) + 100 : 101
+function mapOptionIdToKey(optionId: number, options: BackendClientOption[]): string {
+  const index = options.findIndex(opt => opt.id === optionId)
+  if (index === -1) return String(optionId)
+  return String.fromCharCode(65 + index)
+}
 
-  const questions = [
-    {
-      id: 201,
-      question_text: 'React là gì?',
-      question_type: 'single_choice',
-      score_points: 5,
-      user_answer_json: null,
-      options: [
-        { key: 'A', text: 'Một framework JavaScript' },
-        { key: 'B', text: 'Một thư viện JavaScript' },
-        { key: 'C', text: 'Một ngôn ngữ lập trình' },
-        { key: 'D', text: 'Một database' },
-      ],
-    },
-    {
-      id: 202,
-      question_text: 'Chọn các tính năng của React (có thể chọn nhiều):',
-      question_type: 'multiple_choice',
-      score_points: 10,
-      user_answer_json: null,
-      options: [
-        { key: 'A', text: 'Virtual DOM' },
-        { key: 'B', text: 'Component-based' },
-        { key: 'C', text: 'Server-side rendering' },
-        { key: 'D', text: 'Two-way data binding' },
-      ],
-    },
-    {
-      id: 203,
-      question_text: 'React chỉ có thể được sử dụng với JavaScript.',
-      question_type: 'true_false',
-      score_points: 5,
-      user_answer_json: null,
-      options: [
-        { key: 'true', text: 'Đúng' },
-        { key: 'false', text: 'Sai' },
-      ],
-    },
-    {
-      id: 204,
-      question_text: 'React được phát triển bởi _____',
-      question_type: 'fill_blank',
-      score_points: 5,
-      user_answer_json: null,
-      options: undefined,
-    },
-    {
-      id: 205,
-      question_text: 'Giải thích ngắn gọn về Virtual DOM trong React.',
-      question_type: 'essay',
-      score_points: 10,
-      user_answer_json: null,
-      options: undefined,
-    },
-  ]
+interface ExtendedSessionQuestionItem extends SessionQuestionItem {
+  _optionIdMap?: Map<string, number>
+}
+interface ExtendedSessionQuestionItem extends SessionQuestionItem {
+  _optionIdMap?: Map<string, number> // Map option key (A, B, C) -> option id (Long)
+}
+
+function mapBackendQuestionToFrontend(
+  backendQ: BackendQuestion,
+  userAnswerState?: BackendUserAnswerState
+): ExtendedSessionQuestionItem {
+  const optionIdMap = new Map<string, number>()
+  const options: SessionQuestionOption[] | undefined = backendQ.options?.map((opt, idx) => {
+    const key = String.fromCharCode(65 + idx)
+    optionIdMap.set(key, opt.id)
+    return {
+      key,
+      text: opt.text,
+    }
+  })
+
+  let userAnswerJson: SessionQuestionItem['user_answer_json'] = null
+  if (userAnswerState?.submittedData) {
+    const submitted = userAnswerState.submittedData
+    if (submitted.selectedOptionId !== undefined && backendQ.options) {
+      userAnswerJson = {
+        selected_key: mapOptionIdToKey(submitted.selectedOptionId, backendQ.options),
+      }
+    } else if (submitted.selectedOptionIds && backendQ.options) {
+      userAnswerJson = {
+        selected_keys: submitted.selectedOptionIds.map(id => mapOptionIdToKey(id, backendQ.options!)),
+      }
+    } else if (submitted.textAnswer) {
+      userAnswerJson = {
+        text: submitted.textAnswer,
+      }
+    }
+  }
+
+  return {
+    id: backendQ.id,
+    question_text: backendQ.questionContent,
+    question_type: backendQ.questionType,
+    score_points: backendQ.score ? Number(backendQ.score) : 0,
+    user_answer_json: userAnswerJson,
+    options,
+    _optionIdMap: optionIdMap,
+  }
+}
+
+function mapBackendExamPageToFrontend(
+  backend: BackendExamPageResponse,
+  assessmentTitle: string
+): SessionDetailApiResponse {
+  const questions: SessionQuestionItem[] = backend.questions.map(q => {
+    const userAnswerState = backend.sessionState[q.id]
+    return mapBackendQuestionToFrontend(q, userAnswerState)
+  })
 
   return {
     success: true,
     data: {
-      session_id: sessionId,
+      session_id: 0,
       status: 'in_progress',
-      assessment_title: assessmentTitle || 'Bài Quiz HTML Cơ Bản',
+      assessment_title: assessmentTitle,
       questions,
     },
     error: null,
   }
 }
 
-/**
- * Generate fake submit response
- * 
- * Để test error case:
- * - Throw error: throw new Error('Submission failed')
- * - Return error response: return { success: false, message: '...', data: null, error: '...' }
- */
-function generateFakeSubmitResponse(
-  sessionKey: string,
-  request: SubmitAssessmentRequest
+function mapFrontendAnswerToBackend(
+  questionId: number,
+  userAnswer: SubmitAssessmentRequest['answers'][0]['user_answer'],
+  optionIdMap?: Map<string, number>
+): {
+  questionId: number
+  userAnswerJson: {
+    selectedOptionId?: number
+    selectedOptionIds?: number[]
+    textAnswer?: string
+  }
+  isFlagged?: boolean
+} {
+  const answerJson: any = {}
+
+  if (userAnswer.type === 'single_choice' || userAnswer.type === 'true_false') {
+    if (userAnswer.selected_key && optionIdMap) {
+      const optionId = optionIdMap.get(userAnswer.selected_key)
+      if (optionId !== undefined) {
+        answerJson.selectedOptionId = optionId
+      }
+    }
+  } else if (userAnswer.type === 'multiple_choice') {
+    if (userAnswer.selected_keys && optionIdMap) {
+      const optionIds = userAnswer.selected_keys
+        .map(key => optionIdMap.get(key))
+        .filter((id): id is number => id !== undefined)
+      if (optionIds.length > 0) {
+        answerJson.selectedOptionIds = optionIds
+      }
+    }
+  } else if (userAnswer.type === 'fill_blank' || userAnswer.type === 'essay') {
+    if (userAnswer.text) {
+      answerJson.textAnswer = userAnswer.text
+    }
+  }
+
+  return {
+    questionId,
+    userAnswerJson: answerJson,
+    isFlagged: false,
+  }
+}
+
+function mapBackendSessionResponseToSubmitResponse(
+  backend: BackendSessionResponse
 ): SubmitAssessmentApiResponse {
-  const sessionIdMatch = sessionKey.match(/SESSION_(\d+)_/)
-  const sessionId = sessionIdMatch && sessionIdMatch[1] ? parseInt(sessionIdMatch[1], 10) + 100 : 101
-
-  // Mapping đáp án đúng cho từng câu hỏi (dựa trên question_id từ mock data)
-  // Câu 201: Đáp án đúng là 'B'
-  // Câu 202: Đáp án đúng là ['A', 'B', 'C']
-  // Câu 203: Đáp án đúng là 'false'
-  // Câu 204: Đáp án đúng là 'Facebook'
-  // Câu 205: Đáp án đúng là text có chứa 'Virtual DOM'
-  const correctAnswers: Record<number, { type: string; correct: any }> = {
-    201: { type: 'single_choice', correct: 'B' },
-    202: { type: 'multiple_choice', correct: ['A', 'B', 'C'] },
-    203: { type: 'true_false', correct: 'false' },
-    204: { type: 'fill_blank', correct: 'Facebook' },
-    205: { type: 'essay', correct: 'Virtual DOM' }, // Đúng nếu text chứa 'Virtual DOM'
-  }
-  
-  // Điểm tối đa cho từng câu hỏi (từ mock data)
-  const questionPoints: Record<number, number> = {
-    201: 5,
-    202: 10,
-    203: 5,
-    204: 5,
-    205: 10,
-  }
-  
-  let finalScore = 0
-  let maxScore = 0
-  
-  request.answers.forEach((answerItem) => {
-    const questionId = answerItem.question_id
-    const userAnswer = answerItem.user_answer
-    const correctAnswer = correctAnswers[questionId]
-    const points = questionPoints[questionId] || 10
-    
-    maxScore += points
-    
-    if (!correctAnswer) {
-      // Nếu không có đáp án đúng trong mapping, mặc định là sai
-      return
-    }
-    
-    let isCorrect = false
-    
-    if (userAnswer.type === 'single_choice' || userAnswer.type === 'true_false') {
-      isCorrect = userAnswer.selected_key === correctAnswer.correct
-    } else if (userAnswer.type === 'multiple_choice') {
-      const userKeys = userAnswer.selected_keys || []
-      const correctKeys = correctAnswer.correct as string[]
-      // So sánh mảng: đúng nếu giống hệt
-      isCorrect = userKeys.length === correctKeys.length && 
-                  userKeys.every(key => correctKeys.includes(key)) &&
-                  correctKeys.every(key => userKeys.includes(key))
-    } else if (userAnswer.type === 'fill_blank') {
-      const userText = (userAnswer.text || '').trim().toLowerCase()
-      const correctText = (correctAnswer.correct as string).trim().toLowerCase()
-      isCorrect = userText === correctText
-    } else if (userAnswer.type === 'essay') {
-      // Đối với essay, đúng nếu text chứa keyword
-      const userText = (userAnswer.text || '').toLowerCase()
-      const keyword = (correctAnswer.correct as string).toLowerCase()
-      isCorrect = userText.includes(keyword)
-    }
-    
-    if (isCorrect) {
-      finalScore += points
-    }
-  })
-
   return {
     success: true,
     message: 'Bài kiểm tra đã được nộp thành công và hoàn tất chấm điểm.',
     data: {
-      session_id: sessionId,
-      submitted_at: new Date().toISOString(),
-      time_taken: request.time_taken,
-      status: 'completed',
+      session_id: backend.sessionId,
+      submitted_at: backend.submittedAt || new Date().toISOString(),
+      time_taken: backend.timeTaken || 0,
+      status: backend.status,
       final_result: {
-        final_score: finalScore,
-        max_score: maxScore,
+        final_score: backend.finalScore ? Number(backend.finalScore) : 0,
+        max_score: backend.maxScore ? Number(backend.maxScore) : 0,
       },
     },
     error: null,
   }
 }
 
-/**
- * Generate fake session history
- * 
- * Để test error case:
- * - Throw error: throw new Error('Failed to fetch history')
- * - Return error response: return { success: false, data: [], error: '...', meta: {...} }
- */
-function generateFakeSessionHistory(
-  assessmentId?: number,
-  page: number = 1,
-  perPage: number = 10
-): SessionHistoryApiResponse {
-  const allSessions = [
-    {
-      session_id: 101,
-      assessment_id: 1,
-      assessment_title: 'Bài Quiz HTML Cơ Bản',
-      user_id: 12345,
-      score: 85,
-      max_score: 100,
-      status: 'completed',
-      time_taken: 1545,
-      time_limit_minutes: 30,
-      started_at: '2025-12-10T18:00:00.000Z',
-      submitted_at: '2025-12-10T18:25:45.000Z',
-    },
-    {
-      session_id: 102,
-      assessment_id: 1,
-      assessment_title: 'Bài Quiz HTML Cơ Bản',
-      user_id: 12345,
-      score: 70,
-      max_score: 100,
-      status: 'completed',
-      time_taken: 1200,
-      time_limit_minutes: 30,
-      started_at: '2025-12-09T10:00:00.000Z',
-      submitted_at: '2025-12-09T10:20:00.000Z',
-    },
-    {
-      session_id: 103,
-      assessment_id: 2,
-      assessment_title: 'Bài Quiz CSS Nâng Cao',
-      user_id: 12345,
-      score: null,
-      max_score: 100,
-      status: 'in_progress',
-      time_taken: null,
-      time_limit_minutes: 45,
-      started_at: '2025-12-10T19:00:00.000Z',
-      submitted_at: null,
-    },
-    {
-      session_id: 104,
-      assessment_id: 1,
-      assessment_title: 'Bài Quiz HTML Cơ Bản',
-      user_id: 12345,
-      score: 90,
-      max_score: 100,
-      status: 'completed',
-      time_taken: 1800,
-      time_limit_minutes: 30,
-      started_at: '2025-12-08T14:00:00.000Z',
-      submitted_at: '2025-12-08T14:30:00.000Z',
-    },
-  ]
-
-  // Filter by assessment_id if provided
-  let filteredSessions = allSessions
-  if (assessmentId) {
-    filteredSessions = allSessions.filter((s) => s.assessment_id === assessmentId)
+function mapBackendAnswerToReview(
+  backend: BackendSessionAnswerResponse,
+  questionOptions?: BackendClientOption[]
+): SessionHistoryDetailApiResponse['data']['userAnswers'][0] {
+  let userAnswerJson: any = {}
+  if (backend.userAnswerJson) {
+    if (backend.userAnswerJson.selectedOptionId !== undefined && questionOptions) {
+      userAnswerJson.selected_key = mapOptionIdToKey(backend.userAnswerJson.selectedOptionId, questionOptions)
+    } else if (backend.userAnswerJson.selectedOptionIds && questionOptions) {
+      userAnswerJson.selected_keys = backend.userAnswerJson.selectedOptionIds.map(id =>
+        mapOptionIdToKey(id, questionOptions)
+      )
+    } else if (backend.userAnswerJson.textAnswer) {
+      userAnswerJson.text = backend.userAnswerJson.textAnswer
+    }
   }
 
-  // Pagination
-  const totalRecords = filteredSessions.length
-  const startIndex = (page - 1) * perPage
-  const endIndex = startIndex + perPage
-  const paginatedSessions = filteredSessions.slice(startIndex, endIndex)
-  const totalPages = Math.ceil(totalRecords / perPage)
+  let correctAnswerJson: any = {}
+  if (backend.correctAnswerJson) {
+    if (backend.correctAnswerJson.selectedOptionId !== undefined && questionOptions) {
+      correctAnswerJson.selected_key = mapOptionIdToKey(backend.correctAnswerJson.selectedOptionId, questionOptions)
+    } else if (backend.correctAnswerJson.selectedOptionIds && questionOptions) {
+      correctAnswerJson.selected_keys = backend.correctAnswerJson.selectedOptionIds.map(id =>
+        mapOptionIdToKey(id, questionOptions)
+      )
+    } else if (backend.correctAnswerJson.textAnswer) {
+      correctAnswerJson.text = backend.correctAnswerJson.textAnswer
+    }
+  }
 
   return {
-    success: true,
-    data: paginatedSessions,
-    error: null,
-    meta: {
-      pagination: {
-        total_records: totalRecords,
-        items_count: paginatedSessions.length,
-        per_page: perPage,
-        current_page: page,
-        total_pages: totalPages,
-      },
-    },
+    id: backend.id,
+    questionId: backend.questionId,
+    userAnswerJson,
+    isCorrectCalculated: backend.isCorrectCalculated || false,
+    scoreEarned: backend.scoreEarned ? Number(backend.scoreEarned) : 0,
+    correctAnswerJson,
+    explanation: backend.explanation || null,
+    gradedById: backend.gradedById || null,
   }
 }
 
-/**
- * Generate fake session history detail
- * 
- * Để test error case:
- * - Throw error: throw new Error('Session not found')
- * - Return error response: return { success: false, data: null, error: 'Session not found' }
- */
-function generateFakeSessionHistoryDetail(
-  sessionId: number
+function mapBackendSessionToHistoryDetail(
+  backend: BackendSessionResponse,
+  questions?: BackendQuestion[]
 ): SessionHistoryDetailApiResponse {
-  // Mock data với userAnswers cho review mode
-  const sessions: Record<number, SessionHistoryDetailApiResponse['data']> = {
-    101: {
-      sessionId: 101,
-      assessmentId: 1,
-      assessmentName: 'Bài Quiz HTML Cơ Bản',
-      userId: 12345,
-      finalScore: 25,
-      maxScore: 35,
-      status: 'completed',
-      timeTaken: 1545,
-      timeLimitMinutes: 30,
-      startedAt: '2025-12-10T18:00:00.000Z',
-      submittedAt: '2025-12-10T18:25:45.000Z',
-      userAnswers: [
-        {
-          id: 1,
-          questionId: 201,
-          userAnswerJson: { selected_key: 'B' },
-          isCorrectCalculated: true,
-          scoreEarned: 5,
-          correctAnswerJson: { selected_key: 'B' },
-          explanation: 'React là một thư viện JavaScript được phát triển bởi Facebook để xây dựng giao diện người dùng.',
-          gradedById: null,
-        },
-        {
-          id: 2,
-          questionId: 202,
-          userAnswerJson: { selected_keys: ['A', 'B'] },
-          isCorrectCalculated: true,
-          scoreEarned: 10,
-          correctAnswerJson: { selected_keys: ['A', 'B', 'C'] },
-          explanation: 'React có Virtual DOM, Component-based architecture, và hỗ trợ Server-side rendering. Two-way data binding là tính năng của Angular, không phải React.',
-          gradedById: null,
-        },
-        {
-          id: 3,
-          questionId: 203,
-          userAnswerJson: { selected_key: 'false' },
-          isCorrectCalculated: true,
-          scoreEarned: 5,
-          correctAnswerJson: { selected_key: 'false' },
-          explanation: 'React có thể được sử dụng với TypeScript, không chỉ JavaScript.',
-          gradedById: null,
-        },
-        {
-          id: 4,
-          questionId: 204,
-          userAnswerJson: { text: 'Facebook' },
-          isCorrectCalculated: true,
-          scoreEarned: 5,
-          correctAnswerJson: { text: 'Facebook' },
-          explanation: 'React được phát triển bởi Facebook (nay là Meta).',
-          gradedById: null,
-        },
-        {
-          id: 5,
-          questionId: 205,
-          userAnswerJson: { text: 'Virtual DOM là một bản sao của DOM thật, giúp React tối ưu hóa việc cập nhật UI.' },
-          isCorrectCalculated: true,
-          scoreEarned: 10,
-          correctAnswerJson: { text: 'Virtual DOM là một bản sao của DOM thật, giúp React tối ưu hóa việc cập nhật UI.' },
-          explanation: 'Virtual DOM cho phép React so sánh và chỉ cập nhật những phần thay đổi, giúp tăng hiệu suất.',
-          gradedById: null,
-        },
-      ],
-    },
-    102: {
-      sessionId: 102,
-      assessmentId: 1,
-      assessmentName: 'Bài Quiz HTML Cơ Bản',
-      userId: 12345,
-      finalScore: 20,
-      maxScore: 35,
-      status: 'completed',
-      timeTaken: 1200,
-      timeLimitMinutes: 30,
-      startedAt: '2025-12-09T10:00:00.000Z',
-      submittedAt: '2025-12-09T10:20:00.000Z',
-      userAnswers: [
-        {
-          id: 1,
-          questionId: 201,
-          userAnswerJson: { selected_key: 'A' },
-          isCorrectCalculated: false,
-          scoreEarned: 0,
-          correctAnswerJson: { selected_key: 'B' },
-          explanation: 'React là một thư viện JavaScript, không phải framework.',
-          gradedById: null,
-        },
-        {
-          id: 2,
-          questionId: 202,
-          userAnswerJson: { selected_keys: ['A', 'B'] },
-          isCorrectCalculated: true,
-          scoreEarned: 10,
-          correctAnswerJson: { selected_keys: ['A', 'B', 'C'] },
-          explanation: 'Bạn đã chọn đúng 2/3 đáp án. React cũng hỗ trợ Server-side rendering.',
-          gradedById: null,
-        },
-        {
-          id: 3,
-          questionId: 203,
-          userAnswerJson: { selected_key: 'true' },
-          isCorrectCalculated: false,
-          scoreEarned: 0,
-          correctAnswerJson: { selected_key: 'false' },
-          explanation: 'React có thể được sử dụng với TypeScript.',
-          gradedById: null,
-        },
-        {
-          id: 4,
-          questionId: 204,
-          userAnswerJson: { text: 'Google' },
-          isCorrectCalculated: false,
-          scoreEarned: 0,
-          correctAnswerJson: { text: 'Facebook' },
-          explanation: 'React được phát triển bởi Facebook.',
-          gradedById: null,
-        },
-        {
-          id: 5,
-          questionId: 205,
-          userAnswerJson: { text: 'Virtual DOM là DOM ảo' },
-          isCorrectCalculated: true,
-          scoreEarned: 10,
-          correctAnswerJson: { text: 'Virtual DOM là một bản sao của DOM thật, giúp React tối ưu hóa việc cập nhật UI.' },
-          explanation: 'Câu trả lời của bạn đúng nhưng có thể chi tiết hơn.',
-          gradedById: null,
-        },
-      ],
-    },
+  const questionOptionsMap = new Map<number, BackendClientOption[]>()
+  if (questions) {
+    questions.forEach(q => {
+      if (q.options) {
+        questionOptionsMap.set(q.id, q.options)
+      }
+    })
   }
 
-  const session = sessions[sessionId] || {
-    sessionId: sessionId,
-    assessmentId: 1,
-    assessmentName: 'Bài Quiz HTML Cơ Bản',
-    userId: 12345,
-    finalScore: 0,
-    maxScore: 35,
-    status: 'completed',
-    timeTaken: 0,
-    timeLimitMinutes: 30,
-    startedAt: new Date().toISOString(),
-    submittedAt: new Date().toISOString(),
-    userAnswers: [],
-  }
+  const userAnswers = backend.userAnswers.map(answer => {
+    const options = questionOptionsMap.get(answer.questionId)
+    return mapBackendAnswerToReview(answer, options)
+  })
 
   return {
     success: true,
-    data: session,
+    data: {
+      sessionId: backend.sessionId,
+      assessmentId: backend.assessmentId,
+      assessmentName: backend.assessmentName,
+      userId: backend.userId,
+      finalScore: backend.finalScore ? Number(backend.finalScore) : 0,
+      maxScore: backend.maxScore ? Number(backend.maxScore) : 0,
+      status: backend.status,
+      timeTaken: backend.timeTaken || 0,
+      timeLimitMinutes: backend.timeLimitMinutes,
+      startedAt: backend.startedAt,
+      submittedAt: backend.submittedAt || backend.startedAt,
+      userAnswers,
+    },
     error: null,
   }
 }
 
-// ============================================
-// API Service Functions
-// ============================================
 
-/**
- * API 1: Start Assessment Session
- * POST /api/sessions/start
- * 
- * Bắt đầu phiên làm bài
- * 
- * @param request - SessionStartRequest với assessment_id
- * @returns SessionStartApiResponse với session_key và thông tin session
- */
 export async function startSession(
+  roadmapId: number,
   request: SessionStartRequest
 ): Promise<SessionStartApiResponse> {
-  if (USE_MOCK_API) {
-    // Mock API: Simulate network delay và trả về fake data
-    await simulateLatency()
-    return generateFakeSessionStart(request.assessment_id)
-  }
-
-  // Real API: Gọi API thật
   try {
-    const response = await post<SessionStartApiResponse>(
-      API_ENDPOINTS.ASSESSMENT.START_SESSION,
-      request
-    )
-    return response
-  } catch (error) {
+    const endpoint = API_ENDPOINTS.ASSESSMENT.START_SESSION.replace(':roadmapId', roadmapId.toString())
+    
+    const backendRequest = {
+      assessmentId: request.assessment_id,
+    }
+
+    const response = await post<ApiResponse<BackendSessionStartResponse>>(endpoint, backendRequest)
+    
+    if (!response.success || !response.data) {
+      throw new Error('Failed to start session')
+    }
+
+    return mapBackendStartResponse(response.data)
+  } catch (error: any) {
     console.error('Error starting session:', error)
     throw error
   }
 }
 
-/**
- * API 2: Get Session Details and Questions
- * GET /api/sessions/{session_key}
- * 
- * Lấy danh sách câu hỏi cho phiên làm bài
- * 
- * @param sessionKey - Session key từ startSession response
- * @param assessmentTitle - Optional: Assessment title để hiển thị
- * @returns SessionDetailApiResponse với questions array
- */
 export async function getSessionDetails(
-  sessionKey: string,
+  roadmapId: number,
+  sessionId: number,
   assessmentTitle?: string
-): Promise<SessionDetailApiResponse> {
-  if (USE_MOCK_API) {
-    // Mock API: Simulate network delay và trả về fake data
-    await simulateLatency()
-    return generateFakeSessionQuestions(sessionKey, assessmentTitle)
-  }
-
-  // Real API: Gọi API thật
+): Promise<SessionDetailApiResponse & { 
+  questionsWithMapping?: ExtendedSessionQuestionItem[]
+  backendQuestions?: BackendQuestion[] // Thêm backend questions để dùng cho mapping
+}> {
   try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION.replace(
-      ':session_key',
-      sessionKey
-    )
-    const response = await get<SessionDetailApiResponse>(endpoint)
-    return response
+    const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_EXAM
+      .replace(':roadmapId', roadmapId.toString())
+      .replace(':sessionId', sessionId.toString())
+
+    const firstResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
+      page: 0,
+      size: 1,
+    })
+
+    if (!firstResponse.success || !firstResponse.data) {
+      throw new Error('Failed to fetch session details')
+    }
+
+    const firstExamData = firstResponse.data
+    const totalQuestions = firstExamData.all_question_ids?.length || 0
+
+    let examData = firstExamData
+    if (totalQuestions > examData.questions.length && totalQuestions > 0) {
+      const fullResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
+        page: 0,
+        size: totalQuestions,
+      })
+
+      if (fullResponse.success && fullResponse.data) {
+        examData = fullResponse.data
+      }
+    }
+
+    // Sử dụng assessmentTitle từ API, không hardcode fallback
+    const frontendResponse = mapBackendExamPageToFrontend(examData, assessmentTitle || '')
+    
+    const questionsWithMapping = examData.questions.map(q => {
+      const userAnswerState = examData.sessionState[q.id]
+      return mapBackendQuestionToFrontend(q, userAnswerState)
+    })
+
+    return {
+      ...frontendResponse,
+      questionsWithMapping,
+      backendQuestions: examData.questions,
+    }
   } catch (error) {
     console.error('Error fetching session details:', error)
     throw error
   }
 }
 
-/**
- * API 3: Submit Assessment
- * POST /api/sessions/{session_key}/submit
- * 
- * Nộp bài & chấm điểm
- * 
- * @param sessionKey - Session key
- * @param request - SubmitAssessmentRequest với time_taken và answers
- * @returns SubmitAssessmentApiResponse với final_result
- */
 export async function submitAssessment(
+  roadmapId: number,
+  sessionId: number,
   sessionKey: string,
-  request: SubmitAssessmentRequest
+  request: SubmitAssessmentRequest,
+  questions?: ExtendedSessionQuestionItem[]
 ): Promise<SubmitAssessmentApiResponse> {
-  if (USE_MOCK_API) {
-    // Mock API: Simulate processing time (longer than other APIs)
-    await simulateLatency(1000) // 1 second for processing
-    return generateFakeSubmitResponse(sessionKey, request)
-  }
-
-  // Real API: Gọi API thật
   try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.SUBMIT_SESSION.replace(
-      ':session_key',
-      sessionKey
-    )
-    const response = await post<SubmitAssessmentApiResponse>(endpoint, request)
-    return response
-  } catch (error) {
+    const endpoint = API_ENDPOINTS.ASSESSMENT.SUBMIT_SESSION
+      .replace(':roadmapId', roadmapId.toString())
+      .replace(':sessionId', sessionId.toString())
+
+    const questionMap = new Map<number, ExtendedSessionQuestionItem>()
+    if (questions) {
+      questions.forEach(q => {
+        questionMap.set(q.id, q)
+      })
+    }
+
+    const userAnswers = request.answers.map(answerItem => {
+      const question = questionMap.get(answerItem.question_id) as ExtendedSessionQuestionItem | undefined
+      if (!question) {
+        throw new Error(`Question ${answerItem.question_id} not found`)
+      }
+
+      const backendAnswer = mapFrontendAnswerToBackend(
+        answerItem.question_id,
+        answerItem.user_answer,
+        question._optionIdMap
+      )
+
+      return backendAnswer
+    })
+
+    const backendRequest = {
+      sessionId,
+      sessionKey,
+      userAnswers,
+    }
+
+    console.log('[submitAssessment] Request:', {
+      endpoint,
+      roadmapId,
+      sessionId,
+      sessionKey,
+      userAnswersCount: userAnswers.length,
+      backendRequest: {
+        sessionId,
+        sessionKey,
+        userAnswersCount: userAnswers.length,
+      }
+    })
+
+    const response = await post<ApiResponse<BackendSessionResponse>>(endpoint, backendRequest)
+
+    console.log('[submitAssessment] Response:', response)
+
+    if (!response.success || !response.data) {
+      let errorMsg = 'Failed to submit assessment'
+      if (response.error) {
+        // Convert ApiError to string if it's an object
+        if (typeof response.error === 'string') {
+          errorMsg = response.error
+        } else if (typeof response.error === 'object' && response.error !== null) {
+          errorMsg = (response.error as any).message || JSON.stringify(response.error)
+        }
+      }
+      console.error('[submitAssessment] Failed response:', response)
+      throw new Error(errorMsg)
+    }
+
+    return mapBackendSessionResponseToSubmitResponse(response.data)
+  } catch (error: any) {
     console.error('Error submitting assessment:', error)
+    // Log chi tiết error nếu có
+    if (error.response?.data) {
+      console.error('Error response data:', error.response.data)
+    }
+    if (error.message) {
+      console.error('Error message:', error.message)
+    }
     throw error
   }
 }
 
-/**
- * API 4: Get Session History
- * GET /api/sessions/history?assessment_id={id}&page={page}&per_page={per_page}
- * 
- * Lấy lịch sử các session (có phân trang)
- * 
- * @param assessmentId - Optional: Filter by assessment ID
- * @param page - Page number (default: 1)
- * @param perPage - Items per page (default: 10)
- * @returns SessionHistoryApiResponse với pagination metadata
- */
-export async function getSessionHistory(
-  assessmentId?: number,
-  page: number = 1,
-  perPage: number = 10
-): Promise<SessionHistoryApiResponse> {
-  if (USE_MOCK_API) {
-    // Mock API: Simulate network delay và trả về fake data
-    await simulateLatency()
-    return generateFakeSessionHistory(assessmentId, page, perPage)
-  }
-
-  // Real API: Gọi API thật
-  try {
-    const params: Record<string, string | number> = {
-      page,
-      per_page: perPage,
-    }
-    if (assessmentId) {
-      params.assessment_id = assessmentId
-    }
-    const response = await get<SessionHistoryApiResponse>(
-      API_ENDPOINTS.ASSESSMENT.HISTORY,
-      params
-    )
-    return response
-  } catch (error) {
-    console.error('Error fetching session history:', error)
-    throw error
-  }
-}
-
-/**
- * API 5: Get Session History Detail
- * GET /api/sessions/history/{session_id}
- * 
- * Lấy chi tiết 1 session trong lịch sử
- * 
- * @param sessionId - Session ID
- * @returns SessionHistoryDetailApiResponse với chi tiết session
- */
 export async function getSessionHistoryDetail(
-  sessionId: number
+  roadmapId: number,
+  sessionId: number,
+  questions?: BackendQuestion[]
 ): Promise<SessionHistoryDetailApiResponse> {
-  if (USE_MOCK_API) {
-    // Mock API: Simulate network delay và trả về fake data
-    await simulateLatency()
-    return generateFakeSessionHistoryDetail(sessionId)
-  }
-
-  // Real API: Gọi API thật
   try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.HISTORY_DETAIL.replace(
-      ':session_id',
-      sessionId.toString()
-    )
-    const response = await get<SessionHistoryDetailApiResponse>(endpoint)
-    return response
+    const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_RESULT
+      .replace(':roadmapId', roadmapId.toString())
+      .replace(':sessionId', sessionId.toString())
+
+    const response = await get<ApiResponse<BackendSessionResponse>>(endpoint)
+
+    if (!response.success || !response.data) {
+      throw new Error('Failed to fetch session detail')
+    }
+
+    if (!response.data) {
+      throw new Error('Session data is null')
+    }
+    return mapBackendSessionToHistoryDetail(response.data, questions)
   } catch (error) {
     console.error('Error fetching session history detail:', error)
     throw error
   }
 }
 
+export async function getSessionHistory(
+  _roadmapId: number,
+  _assessmentId?: number,
+  page: number = 1,
+  perPage: number = 10
+): Promise<SessionHistoryApiResponse> {
+  return {
+    success: true,
+    data: [],
+    error: null,
+    meta: {
+      pagination: {
+        total_records: 0,
+        items_count: 0,
+        per_page: perPage,
+        current_page: page,
+        total_pages: 0,
+      },
+    },
+  }
+}

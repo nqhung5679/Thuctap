@@ -29,35 +29,27 @@ export function AssessmentResultPage(): React.ReactElement {
   const navigate = useNavigate()
   const location = useLocation()
   const [resultData, setResultData] = useState<AssessmentResultData | null>(null)
-  const [assessmentTitle, setAssessmentTitle] = useState<string>('Bài kiểm tra')
+  const [assessmentTitle, setAssessmentTitle] = useState<string>('')
   const [roadmapId, setRoadmapId] = useState<number | undefined>(undefined)
 
   useEffect(() => {
     const state = location.state as LocationState | null
     
-    // Thử lấy từ state trước, nếu không có thì thử lấy từ sessionStorage
     let resultDataFromState = state?.resultData
     let assessmentTitleFromState = state?.assessmentTitle
     let roadmapIdFromState = state?.roadmapId
     
     if (!resultDataFromState) {
-      // Fallback: Lấy từ sessionStorage nếu state bị mất
       try {
         const stored = sessionStorage.getItem('assessment_result_data')
         if (stored) {
           const parsed = JSON.parse(stored)
-          // Chỉ dùng nếu data còn mới (trong vòng 5 phút)
           const fiveMinutesAgo = Date.now() - 5 * 60 * 1000
           if (parsed.timestamp && parsed.timestamp > fiveMinutesAgo) {
             resultDataFromState = parsed.resultData
             assessmentTitleFromState = parsed.assessmentTitle
             roadmapIdFromState = parsed.roadmapId || parsed.resultData?.roadmapId
-            // Xóa sau khi dùng
             sessionStorage.removeItem('assessment_result_data')
-            
-            if (process.env.NODE_ENV === 'development') {
-              console.log('AssessmentResultPage - Restored data from sessionStorage:', resultDataFromState)
-            }
           }
         }
       } catch (e) {
@@ -66,29 +58,20 @@ export function AssessmentResultPage(): React.ReactElement {
     }
     
     if (resultDataFromState) {
-      // Debug log
-      if (process.env.NODE_ENV === 'development') {
-        console.log('AssessmentResultPage - Received data:', resultDataFromState)
-      }
-      
-      // Đảm bảo dữ liệu hợp lệ
       if (resultDataFromState.finalScore !== undefined && resultDataFromState.maxScore !== undefined) {
         setResultData(resultDataFromState)
         if (assessmentTitleFromState) {
           setAssessmentTitle(assessmentTitleFromState)
         }
-        // Lấy roadmapId từ resultData hoặc state
         const roadmapIdToSet = resultDataFromState.roadmapId || roadmapIdFromState
         if (roadmapIdToSet) {
           setRoadmapId(roadmapIdToSet)
         }
       } else {
         console.error('Invalid result data:', resultDataFromState)
-        // Nếu dữ liệu không hợp lệ, redirect về dashboard
         navigate(ROUTES.USER.DASHBOARD)
       }
     } else {
-      // Nếu không có data, redirect về dashboard
       console.warn('No result data in location.state or sessionStorage')
       navigate(ROUTES.USER.DASHBOARD)
     }
@@ -103,13 +86,12 @@ export function AssessmentResultPage(): React.ReactElement {
   }
 
   const percentage = Math.round((resultData.finalScore / resultData.maxScore) * 100)
-  const passingScore = resultData.passingScore ?? 70 // Mặc định 70% nếu không có
-  const isPassed = percentage >= passingScore
+  const passingScore = resultData.passingScore
+  const isPassed = passingScore !== undefined ? percentage >= passingScore : undefined
   
   const timeTakenMinutes = Math.floor(resultData.timeTaken / 60)
   const timeTakenSeconds = resultData.timeTaken % 60
   const submittedDate = new Date(resultData.submittedAt)
-  // Format ngày và giờ riêng để bỏ từ "lúc"
   const formattedDateOnly = submittedDate.toLocaleDateString('vi-VN', {
     year: 'numeric',
     month: 'long',
@@ -121,7 +103,6 @@ export function AssessmentResultPage(): React.ReactElement {
   })
   const formattedDate =`${formattedTime} ${formattedDateOnly} `
 
-  // Xác định màu sắc và icon dựa trên điểm số
   const getScoreColor = () => {
     if (percentage >= 80) return '#10b981' // Green
     if (percentage >= 60) return '#3b82f6' // Blue
@@ -146,7 +127,6 @@ export function AssessmentResultPage(): React.ReactElement {
   return (
     <div className="assessment-result-page">
       <div className="assessment-result-container">
-        {/* Header */}
         <div className="assessment-result-header">
           <Title level={2} className="assessment-result-title">
             {assessmentTitle}
@@ -156,7 +136,6 @@ export function AssessmentResultPage(): React.ReactElement {
           </Text>
         </div>
 
-        {/* Main Result Card */}
         <Card className="assessment-result-main-card">
           <div className="assessment-result-icon-wrapper">
             {getScoreIcon()}
@@ -182,7 +161,6 @@ export function AssessmentResultPage(): React.ReactElement {
           />
         </Card>
 
-        {/* Statistics Cards */}
         <div className="assessment-result-stats">
           <Card className="assessment-result-stat-card">
             <Statistic
@@ -212,29 +190,27 @@ export function AssessmentResultPage(): React.ReactElement {
           </Card>
         </div>
 
-        {/* Action Buttons */}
         <div className="assessment-result-actions">
           <Space size="large">
-            {/* Nút "Xem lại đáp án" - luôn hiển thị */}
             <Button
               type="primary"
               size="large"
               onClick={() => {
-                // Navigate to AssessmentPage in review mode
                 const assessmentId = resultData.assessmentId
                 if (assessmentId) {
                   navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', assessmentId.toString()), {
                     state: {
                       sessionId: resultData.sessionId,
                       reviewMode: true,
+                      roadmapId: roadmapId,
                     },
                   })
                 } else {
-                  // Fallback: navigate with sessionId
                   navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', '1'), {
                     state: {
                       sessionId: resultData.sessionId,
                       reviewMode: true,
+                      roadmapId: roadmapId,
                     },
                   })
                 }
@@ -244,16 +220,16 @@ export function AssessmentResultPage(): React.ReactElement {
               Xem lại đáp án
             </Button>
             
-            {/* Nút "Làm lại" - chỉ hiển thị khi TRƯỢT (< passingScore) */}
-            {!isPassed && (
+            {(isPassed === false || isPassed === undefined) && (
               <Button
                 type="default"
                 size="large"
                 onClick={() => {
-                  // Navigate về trang assessment để làm lại bài
                   const assessmentId = resultData.assessmentId
                   if (assessmentId) {
-                    navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', assessmentId.toString()))
+                    navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', assessmentId.toString()), {
+                      state: { roadmapId: roadmapId },
+                    })
                   } else {
                     navigate(ROUTES.USER.DASHBOARD)
                   }
@@ -264,15 +240,12 @@ export function AssessmentResultPage(): React.ReactElement {
               </Button>
             )}
             
-            {/* Nút "Về lộ trình" - luôn hiển thị */}
             <Button
               size="large"
               onClick={() => {
-                // Điều hướng về trang roadmap view nếu có roadmapId, nếu không thì về dashboard
                 if (roadmapId) {
                   navigate(ROUTES.USER.ROADMAP_VIEW.replace(':id', roadmapId.toString()))
                 } else {
-                  // Fallback: về dashboard nếu không có roadmapId
                   navigate(ROUTES.USER.DASHBOARD)
                 }
               }}

@@ -1,8 +1,3 @@
-/**
- * Assessment Service
- * API service for assessment operations
- */
-
 import { get } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import type {
@@ -11,53 +6,48 @@ import type {
   AssessmentOverviewApiData,
 } from '../types'
 
-/**
- * Map API response to AssessmentInfo
- * Chỉ lấy dữ liệu từ API, không có hardcode
- */
 export function mapApiResponseToAssessmentInfo(
   apiData: AssessmentOverviewApiData
 ): AssessmentInfo {
-  // Parse duration from string to number (BE returns duration as string)
-  const duration = typeof apiData.assessment.duration === 'string' 
-    ? parseInt(apiData.assessment.duration, 10) 
-    : apiData.assessment.duration || 30
+  const duration = apiData.assessment.duration
+    ? (typeof apiData.assessment.duration === 'string' 
+        ? parseInt(apiData.assessment.duration, 10) 
+        : apiData.assessment.duration)
+    : undefined
 
-  // Calculate passing score percentage (passedScore / maxScore * 100)
-  const maxScore = apiData.assessment.score || 100
-  const passedScore = apiData.assessment.passedScore || 0
-  const passingScorePercent = maxScore > 0 ? Math.round((passedScore / maxScore) * 100) : 0
+  const passedScore = (apiData.assessment as any).passedScore ?? 
+                     (apiData.assessment as any).passed_score ?? 0
+  const passingScorePercent = typeof passedScore === 'number' ? Math.round(passedScore) : 0
+
+  const questionCount = (apiData as any).questionCount ?? 
+                       (apiData as any).question_count ?? 0
+
+  const totalSessions = (apiData.stats as any)?.totalSessions ?? 
+                        (apiData.stats as any)?.total_sessions ?? 0
 
   return {
     id: apiData.assessment.id,
     title: apiData.assessment.name,
+    description: apiData.assessment.description || undefined,
+    type: apiData.assessment.type || undefined,
     metadata: {
-      duration: duration, // Từ API
-      questionCount: apiData.questionCount, // Từ API
-      questionTypes: [], // Không có trong API, để empty array
-      passingScore: passingScorePercent, // Tính từ passedScore / maxScore
+      duration: duration ?? 0,
+      questionCount: questionCount,
+      questionTypes: [],
+      passingScore: passingScorePercent > 0 ? passingScorePercent : undefined,
     },
-    instructions: [], // Không có trong API, để empty array
-    importantNotes: [], // Không có trong API, để empty array
+    instructions: [],
+    importantNotes: [],
     history: {
-      attemptCount: apiData.stats?.totalSessions || 0, // Từ API
-      // highestScore và lastAttemptDate không có trong API, không set
+      attemptCount: totalSessions,
     },
   }
 }
 
-/**
- * Get assessment overview
- * GET /api/roadmaps/{roadmapId}/assessments/{assessmentId}/overview
- * 
- * @param roadmapId - Roadmap ID
- * @param assessmentId - Assessment ID
- */
 export async function getAssessmentOverview(
   roadmapId: number,
   assessmentId: number
 ): Promise<AssessmentInfo> {
-  // Validate parameters
   if (!roadmapId || isNaN(roadmapId) || roadmapId <= 0) {
     throw new Error(`Invalid roadmapId: ${roadmapId}`)
   }
@@ -70,7 +60,6 @@ export async function getAssessmentOverview(
       .replace(':roadmapId', roadmapId.toString())
       .replace(':assessmentId', assessmentId.toString())
     
-    // Verify the endpoint was replaced correctly
     if (endpoint.includes(':roadmapId') || endpoint.includes(':assessmentId')) {
       throw new Error(`Endpoint replacement failed: ${endpoint}. roadmapId: ${roadmapId}, assessmentId: ${assessmentId}`)
     }

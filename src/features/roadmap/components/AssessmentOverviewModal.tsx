@@ -10,6 +10,7 @@ interface AssessmentOverviewModalProps {
   onClose: () => void
   onStart?: () => void // Optional now, will navigate directly
   loading?: boolean // Loading state
+  roadmapId?: number // Roadmap ID để truyền vào assessment page
 }
 
 export function AssessmentOverviewModal({
@@ -17,6 +18,7 @@ export function AssessmentOverviewModal({
   onClose,
   onStart,
   loading = false,
+  roadmapId,
 }: AssessmentOverviewModalProps): React.ReactElement | null {
   const [isStarting, setIsStarting] = useState(false)
   const navigate = useNavigate()
@@ -65,8 +67,10 @@ export function AssessmentOverviewModal({
       if (onStart) {
         onStart()
       }
-      // Navigate to assessment page
-      navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', assessment.id.toString()))
+      // Navigate to assessment page với roadmapId
+      navigate(ROUTES.USER.ASSESSMENT_PAGE.replace(':id', assessment.id.toString()), {
+        state: { roadmapId },
+      })
     }, 300)
   }
 
@@ -79,12 +83,10 @@ export function AssessmentOverviewModal({
     return mins > 0 ? `${hours} giờ ${mins} phút` : `${hours} giờ`
   }
 
-  // Format note text - ensure it ends with a period
   const formatNote = (note: string): string => {
     return note.endsWith('.') ? note : `${note}.`
   }
 
-  // Use notes from API only (no hardcoded notes)
   const allNotes = assessment.importantNotes || []
 
   return (
@@ -101,10 +103,23 @@ export function AssessmentOverviewModal({
         </div>
 
         <div className="assessment-overview-modal-content">
-          {/* Thông số kỹ thuật (Meta Data) */}
+          {assessment.description && (
+            <div className="assessment-overview-section">
+              <p className="assessment-overview-description">{assessment.description}</p>
+            </div>
+          )}
+
           <div className="assessment-overview-section">
-            <h3 className="assessment-overview-section-title">Thông số kỹ thuật</h3>
+            <h3 className="assessment-overview-section-title">Thông tin bài thi</h3>
             <div className="assessment-overview-metadata">
+              {assessment.type && (
+                <div className="assessment-overview-metadata-item">
+                  <span className="assessment-overview-metadata-label">Loại bài kiểm tra:</span>
+                  <span className="assessment-overview-metadata-value">
+                    {assessment.type}
+                  </span>
+                </div>
+              )}
               <div className="assessment-overview-metadata-item">
                 <span className="assessment-overview-metadata-label">Thời gian làm bài:</span>
                 <span className="assessment-overview-metadata-value">
@@ -121,14 +136,13 @@ export function AssessmentOverviewModal({
                 <div className="assessment-overview-metadata-item">
                   <span className="assessment-overview-metadata-label">Điểm đạt:</span>
                   <span className="assessment-overview-metadata-value">
-                    {assessment.metadata.passingScore}%
+                    ≥ {assessment.metadata.passingScore}%
                   </span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Lưu ý - chỉ hiển thị khi có notes từ API */}
           {allNotes.length > 0 && (
             <div className="assessment-overview-section assessment-overview-notes">
               <h3 className="assessment-overview-section-title">Lưu ý</h3>
@@ -145,7 +159,6 @@ export function AssessmentOverviewModal({
             </div>
           )}
 
-          {/* Lịch sử (nếu có attemptCount từ API) */}
           {assessment.history && assessment.history.attemptCount !== undefined && assessment.history.attemptCount > 0 && (
             <div className="assessment-overview-section assessment-overview-history">
               <h3 className="assessment-overview-section-title">Lịch sử làm bài</h3>
@@ -169,13 +182,12 @@ export function AssessmentOverviewModal({
           )}
         </div>
 
-        {/* Nút hành động */}
         <div className="assessment-overview-modal-footer">
           <button
             className="assessment-overview-btn assessment-overview-btn-secondary"
             onClick={onClose}
           >
-            Quay lại
+            Hủy
           </button>
           <button
             className="assessment-overview-btn assessment-overview-btn-primary"
