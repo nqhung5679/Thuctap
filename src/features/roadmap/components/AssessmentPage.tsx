@@ -309,78 +309,42 @@ export function AssessmentPage(): React.ReactElement {
     setShowSubmitModal(true)
   }, [session, allQuestionsDone])
 
-  useEffect(() => {
-    if (!session || isReviewMode) {
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current)
-        timerIntervalRef.current = null
-      }
-      timerStartedRef.current = false
-      return
-    }
-    
-    const initialTime = session.timeRemaining || timeRemaining
-    if (initialTime > 0 && !timerStartedRef.current) {
-      timerStartedRef.current = true
-      
-      timerIntervalRef.current = setInterval(() => {
-        setTimeRemaining(prev => {
-          if (prev <= 1) { 
-            setShowSubmitModal(true)
-            if (timerIntervalRef.current) {
-              clearInterval(timerIntervalRef.current)
-              timerIntervalRef.current = null
-            }
-            timerStartedRef.current = false
-            return 0 
-          }
-          return prev - 1
-        })
-      }, 1000)
-    }
-    
-    return () => {
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current)
-        timerIntervalRef.current = null
-      }
-      timerStartedRef.current = false
-    }
-  }, [session, isReviewMode])
-
-  const handleAnswerChange = useCallback((qId: string, val: string | string[]) => {
-    if (!session) return
-    setSession(prev => {
-      if (!prev) return prev
-      const isEmpty = Array.isArray(val) ? val.length === 0 : !val || val.trim() === ''
-      const idx = prev.answers.findIndex(a => a.questionId === qId)
-      let newAns = [...prev.answers]
-      if (isEmpty && idx >= 0) newAns = newAns.filter(a => a.questionId !== qId)
-      else if (!isEmpty) {
-        if (idx >= 0) newAns[idx] = { questionId: qId, answer: val }
-        else newAns.push({ questionId: qId, answer: val })
-      }
-      return { ...prev, answers: newAns }
-    })
-  }, [session])
-
-  const confirmSubmit = async () => {
+  const confirmSubmit = useCallback(async (isAutoSubmit: boolean = false) => {
     if (!session || !sessionKey || !sessionId || !roadmapId) {
       console.error('Missing required data for submit:', { session: !!session, sessionKey: !!sessionKey, sessionId, roadmapId })
-      alert('Thiếu thông tin cần thiết để nộp bài. Vui lòng thử lại.')
+      if (!isAutoSubmit) {
+        alert('Thiếu thông tin cần thiết để nộp bài. Vui lòng thử lại.')
+      }
       return
     }
     setSubmitting(true)
     try {
       const timeTakenCalc = Math.floor((Date.now() - session.startTime.getTime()) / 1000)
-      const submitAnswers = session.answers.map(a => {
-        const q = session.questions.find(sq => sq.id === a.questionId)
-        if (!q) throw new Error(`Question ${a.questionId} not found`)
+      
+      // Tạo map để dễ tìm answer theo questionId
+      const answerMap = new Map<string, AssessmentAnswer>()
+      session.answers.forEach(a => {
+        answerMap.set(a.questionId, a)
+      })
+      
+      // Gửi tất cả câu hỏi, kể cả câu chưa trả lời (sẽ được tính là sai)
+      const submitAnswers = session.questions.map(q => {
+        const answer = answerMap.get(q.id)
         let ua: any = { type: q.type }
-        if (q.type === 'multiple_choice') ua.selected_keys = a.answer
-        else if (['single_choice', 'true_false'].includes(q.type)) ua.selected_key = a.answer
-        else ua.text = a.answer
-        return { question_id: parseInt(a.questionId, 10), user_answer: ua }
+        
+        if (answer) {
+          // Câu đã trả lời
+          if (q.type === 'multiple_choice') ua.selected_keys = answer.answer
+          else if (['single_choice', 'true_false'].includes(q.type)) ua.selected_key = answer.answer
+          else ua.text = answer.answer
+        } else {
+          // Câu chưa trả lời - gửi đáp án rỗng (sẽ được tính là sai)
+          if (q.type === 'multiple_choice') ua.selected_keys = []
+          else if (['single_choice', 'true_false'].includes(q.type)) ua.selected_key = ''
+          else ua.text = ''
+        }
+        
+        return { question_id: parseInt(q.id, 10), user_answer: ua }
       })
 
       if (!questionsWithMapping || questionsWithMapping.length === 0) {
@@ -442,10 +406,69 @@ export function AssessmentPage(): React.ReactElement {
         errorMessage = err.response.data.message
       }
       
-      alert(errorMessage)
+      // Chỉ hiển thị alert nếu không phải auto submit (để tránh làm phiền khi hết thời gian)
+      if (!isAutoSubmit) {
+        alert(errorMessage)
+      }
       setShowSubmitModal(false)
     } finally { setSubmitting(false) }
-  }
+  }, [session, sessionKey, sessionId, roadmapId, questionsWithMapping, assessmentTitle, navigate])
+
+  useEffect(() => {
+    if (!session || isReviewMode) {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current)
+        timerIntervalRef.current = null
+      }
+      timerStartedRef.current = false
+      return
+    }
+    
+    const initialTime = session.timeRemaining || timeRemaining
+    if (initialTime > 0 && !timerStartedRef.current) {
+      timerStartedRef.current = true
+      
+      timerIntervalRef.current = setInterval(() => {
+        setTimeRemaining(prev => {
+          if (prev <= 1) { 
+            // Tự động nộp bài khi hết thời gian (không mở modal)
+            confirmSubmit(true) // true = auto submit (hết thời gian)
+            if (timerIntervalRef.current) {
+              clearInterval(timerIntervalRef.current)
+              timerIntervalRef.current = null
+            }
+            timerStartedRef.current = false
+            return 0 
+          }
+          return prev - 1
+        })
+      }, 1000)
+    }
+    
+    return () => {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current)
+        timerIntervalRef.current = null
+      }
+      timerStartedRef.current = false
+    }
+  }, [session, isReviewMode, confirmSubmit])
+
+  const handleAnswerChange = useCallback((qId: string, val: string | string[]) => {
+    if (!session) return
+    setSession(prev => {
+      if (!prev) return prev
+      const isEmpty = Array.isArray(val) ? val.length === 0 : !val || val.trim() === ''
+      const idx = prev.answers.findIndex(a => a.questionId === qId)
+      let newAns = [...prev.answers]
+      if (isEmpty && idx >= 0) newAns = newAns.filter(a => a.questionId !== qId)
+      else if (!isEmpty) {
+        if (idx >= 0) newAns[idx] = { questionId: qId, answer: val }
+        else newAns.push({ questionId: qId, answer: val })
+      }
+      return { ...prev, answers: newAns }
+    })
+  }, [session])
 
   const handleNav = (idx: number) => session && setSession({ ...session, currentQuestionIndex: idx })
   const handleNext = () => session && session.currentQuestionIndex < session.questions.length - 1 && handleNav(session.currentQuestionIndex + 1)

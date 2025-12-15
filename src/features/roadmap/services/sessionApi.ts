@@ -368,7 +368,7 @@ export async function getSessionDetails(
   assessmentTitle?: string
 ): Promise<SessionDetailApiResponse & { 
   questionsWithMapping?: ExtendedSessionQuestionItem[]
-  backendQuestions?: BackendQuestion[] // Thêm backend questions để dùng cho mapping
+  backendQuestions?: BackendQuestion[] 
 }> {
   try {
     const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_EXAM
@@ -478,7 +478,6 @@ export async function submitAssessment(
     if (!response.success || !response.data) {
       let errorMsg = 'Failed to submit assessment'
       if (response.error) {
-        // Convert ApiError to string if it's an object
         if (typeof response.error === 'string') {
           errorMsg = response.error
         } else if (typeof response.error === 'object' && response.error !== null) {
@@ -492,7 +491,6 @@ export async function submitAssessment(
     return mapBackendSessionResponseToSubmitResponse(response.data)
   } catch (error: any) {
     console.error('Error submitting assessment:', error)
-    // Log chi tiết error nếu có
     if (error.response?.data) {
       console.error('Error response data:', error.response.data)
     }
