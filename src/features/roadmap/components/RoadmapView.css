@@ -17,6 +17,35 @@
   border-bottom: none;
 }
 
+.roadmap-view-toolbar-left {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.roadmap-view-back-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  color: #4b5563;
+  font-size: 0.95rem;
+}
+
+.roadmap-view-back-btn:hover {
+  color: #3b82f6;
+  background-color: #f3f4f6;
+}
+
+.roadmap-view-toolbar-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.roadmap-view-community-btn {
+  flex-shrink: 0;
+}
+
 .roadmap-view-toolbar-title {
   font-size: 2rem;
   font-weight: 700;

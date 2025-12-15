@@ -26,6 +26,7 @@ type RFEdge = Edge<RoadmapFlowEdgeData>
 interface RoadmapFlowViewProps {
   nodes: RFNode[]
   edges: RFEdge[]
+  roadmapName?: string
 }
 
 export function RoadmapFlowView({
@@ -85,7 +86,11 @@ export function RoadmapFlowView({
           <Controls />
         </ReactFlow>
       </div>
-      <NodeDetailModal node={selectedNode} nodeKey={selectedNodeKey} onClose={handleCloseModal} />
+      <NodeDetailModal 
+        node={selectedNode} 
+        nodeKey={selectedNodeKey} 
+        onClose={handleCloseModal} 
+      />
     </>
   )
 }

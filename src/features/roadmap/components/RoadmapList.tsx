@@ -267,28 +267,28 @@ function RoadmapList(): React.ReactElement {
         onClick={() => handleRoadmapClick(roadmap.id)}
         variant="outlined"
         cover={
-          <div className="roadmap-card-visual">
-            <img
+            <div className="roadmap-card-visual">
+              <img
               src={roadmap.avatar_url ? normalizeImageUrl(roadmap.avatar_url) : DEFAULT_ROADMAP_IMAGE}
-              alt={roadmap.name}
-              className="roadmap-card-image"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement
+                alt={roadmap.name}
+                className="roadmap-card-image"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement
                 // Fallback to default image if custom image fails to load
                 if (target.src !== DEFAULT_ROADMAP_IMAGE) {
                   target.src = DEFAULT_ROADMAP_IMAGE
                 }
-              }}
-            />
-            <div className="roadmap-card-overlay">
-              <Tag
-                className="roadmap-category-tag"
-                style={{ '--category-color': categoryColor } as React.CSSProperties}
-              >
-                {categoryName}
-              </Tag>
+                }}
+              />
+              <div className="roadmap-card-overlay">
+                <Tag
+                  className="roadmap-category-tag"
+                  style={{ '--category-color': categoryColor } as React.CSSProperties}
+                >
+                  {categoryName}
+                </Tag>
+              </div>
             </div>
-          </div>
         }
       >
         <div className="roadmap-card-content">
@@ -347,11 +347,11 @@ function RoadmapList(): React.ReactElement {
           </Col>
           <Col xs={24} sm={24} md={8} lg={10} xl={12}>
             <SearchFilter
-              value={searchText}
-              onChange={handleSearchChange}
+                value={searchText}
+                onChange={handleSearchChange}
               onSearch={handleSearch}
               loading={loading}
-              disabled={loading}
+                disabled={loading}
               placeholder="Search roadmaps..."
             />
           </Col>

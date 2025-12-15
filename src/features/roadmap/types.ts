@@ -108,6 +108,11 @@ export interface ResourceResponse {
 }
 
 // Roadmap View API Types
+export interface RoadmapLink {
+  id: number
+  name: string
+}
+
 export interface RoadmapViewApiNode {
   node_key: string
   name: string
@@ -117,6 +122,7 @@ export interface RoadmapViewApiNode {
   position_y: number
   parent_node_key: string | null
   data_json: Record<string, unknown> | null
+  roadmap_link?: RoadmapLink | null
   resources?: ResourceResponse[]
 }
 

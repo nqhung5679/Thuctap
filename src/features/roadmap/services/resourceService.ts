@@ -41,20 +41,20 @@ export async function getNodeResources(
 /**
  * Map backend ResourceResponse to frontend Resource format
  * Backend uses: resource_type (LINK, COURSE, FILE)
- * Frontend expects: type (article, video, course, demo, roadmap)
+ * Frontend uses: type ('link' | 'course' | 'file')
  */
-export function mapResourceType(backendType: string): 'article' | 'video' | 'course' | 'demo' | 'roadmap' {
+export function mapResourceType(backendType: string): 'link' | 'course' | 'file' {
   const normalized = (backendType || '').toUpperCase()
   
   switch (normalized) {
     case 'COURSE':
       return 'course'
     case 'LINK':
-      return 'article' // Default LINK to article
+      return 'link'
     case 'FILE':
-      return 'demo' // Default FILE to demo
+      return 'file'
     default:
-      return 'article' // Default fallback
+      return 'link' // Default fallback to LINK
   }
 }
 
@@ -64,7 +64,7 @@ export function mapResourceType(backendType: string): 'article' | 'video' | 'cou
 export interface Resource {
   id: string
   title: string
-  type: 'article' | 'video' | 'course' | 'demo' | 'roadmap'
+  type: 'link' | 'course' | 'file'
   url: string
 }
 

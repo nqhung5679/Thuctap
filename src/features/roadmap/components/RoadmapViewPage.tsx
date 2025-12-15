@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
-import { Spin, Alert, Empty } from 'antd'
+import { Spin, Alert, Empty, Button } from 'antd'
+import { ArrowLeftOutlined } from '@ant-design/icons'
 
 import { getRoadmapView } from '../services'
 import type { RoadmapViewApiResponse } from '../types'
@@ -10,18 +11,22 @@ import {
   type RoadmapFlowModel,
 } from '../mappers/roadmapViewFlowMapper'
 import { RoadmapFlowView } from './RoadmapFlowView'
+import { RoadmapCommunityModal } from './RoadmapCommunityModal'
 import { useFormError } from '@/shared/hooks'
 import { ROADMAP_MESSAGES } from '../constants/messages'
+import { ROUTES } from '@/shared/constants'
 
 import './RoadmapView.css'
 
 export default function RoadmapViewPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [flowModel, setFlowModel] = useState<RoadmapFlowModel | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [roadmapName, setRoadmapName] = useState<string>('')
   const [roadmapDescription, setRoadmapDescription] = useState<string>('')
+  const [showCommunityModal, setShowCommunityModal] = useState<boolean>(false)
   const { handleError } = useFormError()
 
   useEffect(() => {
@@ -138,15 +143,34 @@ export default function RoadmapViewPage(): React.ReactElement {
     )
   }
 
+  const roadmapId = id ? parseInt(id, 10) : 0
+
   return (
     <div className="roadmap-view-page">
       <div className="roadmap-view-toolbar">
+        <div className="roadmap-view-toolbar-left">
+          <Button
+            type="text"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate(ROUTES.USER.DASHBOARD)}
+            className="roadmap-view-back-btn"
+          >
+            All Roadmaps
+          </Button>
+        </div>
         <div className="roadmap-view-toolbar-text">
           <h1 className="roadmap-view-toolbar-title">{roadmapName}</h1>
           {roadmapDescription && (
             <p className="roadmap-view-toolbar-description">{roadmapDescription}</p>
           )}
         </div>
+        <Button
+          type="primary"
+          onClick={() => setShowCommunityModal(true)}
+          className="roadmap-view-community-btn"
+        >
+          Community
+        </Button>
       </div>
 
       <div className="roadmap-view-layout">
@@ -159,6 +183,14 @@ export default function RoadmapViewPage(): React.ReactElement {
           </ReactFlowProvider>
         </section>
       </div>
+
+      {showCommunityModal && (
+        <RoadmapCommunityModal
+          roadmapId={roadmapId}
+          roadmapName={roadmapName}
+          onClose={() => setShowCommunityModal(false)}
+        />
+      )}
     </div>
   )
 }

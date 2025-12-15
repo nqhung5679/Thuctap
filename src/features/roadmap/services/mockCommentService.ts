@@ -211,5 +211,110 @@ export function getCommentAvatarColor(userId: string): string {
   return getAvatarColor(userId)
 }
 
+/**
+ * Get current mock user (simulating logged-in user)
+ * In real app, this would come from auth context
+ */
+export function getCurrentMockUser(): { id: string; name: string; avatar: string } {
+  return {
+    id: 'current-user',
+    name: 'Bạn',
+    avatar: 'BN', // "Bạn" initials
+  }
+}
+
+/**
+ * Create a new comment for a node
+ * Simulates API call to create comment
+ */
+export async function createNodeComment(
+  nodeKey: string,
+  content: string
+): Promise<Comment> {
+  // Simulate network delay
+  await new Promise((resolve) => setTimeout(resolve, 300))
+
+  const currentUser = getCurrentMockUser()
+  const now = new Date()
+
+  const newComment: Comment = {
+    id: `comment-${nodeKey}-${Date.now()}`,
+    userId: currentUser.id,
+    userName: currentUser.name,
+    avatar: getAvatarInitials(currentUser.name),
+    content: content.trim(),
+    createdAt: now.toISOString(),
+    replies: [],
+  }
+
+  return newComment
+}
+
+/**
+ * Create a reply to a comment
+ * Simulates API call to create reply
+ */
+export async function createCommentReply(
+  commentId: string,
+  content: string
+): Promise<CommentReply> {
+  // Simulate network delay
+  await new Promise((resolve) => setTimeout(resolve, 300))
+
+  const currentUser = getCurrentMockUser()
+  const now = new Date()
+
+  const newReply: CommentReply = {
+    id: `reply-${commentId}-${Date.now()}`,
+    userId: currentUser.id,
+    userName: currentUser.name,
+    avatar: getAvatarInitials(currentUser.name),
+    content: content.trim(),
+    createdAt: now.toISOString(),
+  }
+
+  return newReply
+}
+
+/**
+ * Update a comment
+ * Simulates API call to update comment
+ * Returns updated comment with new content and updatedAt timestamp
+ */
+export async function updateComment(
+  commentId: string,
+  content: string
+): Promise<{ content: string; updatedAt: string }> {
+  // Simulate network delay
+  await new Promise((resolve) => setTimeout(resolve, 300))
+
+  const now = new Date()
+
+  return {
+    content: content.trim(),
+    updatedAt: now.toISOString(),
+  }
+}
+
+/**
+ * Delete a comment
+ * Simulates API call to delete comment
+ */
+export async function deleteComment(commentId: string): Promise<void> {
+  // Simulate network delay
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  
+  // In real app, this would call API to delete
+  // For mock, we just return success
+  return Promise.resolve()
+}
+
+/**
+ * Check if a comment belongs to current user
+ */
+export function isCurrentUserComment(userId: string): boolean {
+  return userId === getCurrentMockUser().id
+}
+
 
 
