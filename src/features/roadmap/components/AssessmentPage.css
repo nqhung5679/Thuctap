@@ -70,9 +70,9 @@
 .assessment-page-timer-display {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #3b82f6;
+  color: #3b82f6; /* Màu xanh nhạt chủ đạo */
   padding: 8px 16px;
-  background-color: #eff6ff;
+  background-color: #eff6ff; /* Nền xanh nhạt */
   border-radius: 8px;
   border: 2px solid #3b82f6;
   min-width: 120px;
@@ -142,7 +142,7 @@
 .assessment-page-question-number {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #3b82f6;
+  color: #3b82f6; /* Màu xanh nhạt chủ đạo */
 }
 
 .assessment-page-question-points {
@@ -178,13 +178,13 @@
 }
 
 .assessment-radio-option:hover {
-  border-color: #3b82f6;
-  background-color: #eff6ff;
+  border-color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  background-color: #eff6ff; /* Nền xanh nhạt */
 }
 
 .assessment-radio-option.ant-radio-wrapper-checked {
-  border-color: #3b82f6;
-  background-color: #eff6ff;
+  border-color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  background-color: #eff6ff; /* Nền xanh nhạt */
 }
 
 /* Checkbox option styles */
@@ -198,13 +198,13 @@
 }
 
 .assessment-checkbox-option:hover {
-  border-color: #3b82f6;
-  background-color: #eff6ff;
+  border-color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  background-color: #eff6ff; /* Nền xanh nhạt */
 }
 
 .assessment-checkbox-option.ant-checkbox-wrapper-checked {
-  border-color: #3b82f6;
-  background-color: #eff6ff;
+  border-color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  background-color: #eff6ff; /* Nền xanh nhạt */
 }
 
 /* Fill blank and essay inputs */
@@ -220,8 +220,8 @@
 
 .assessment-fill-blank-input:focus,
 .assessment-essay-textarea:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); /* Shadow xanh nhạt */
 }
 
 /* Question navigation buttons */
@@ -237,7 +237,18 @@
   margin-bottom: 0;
 }
 
-.assessment-page-question-navigation button {
+/* Hiển thị số câu hỏi ở giữa 2 nút */
+.assessment-page-question-counter {
+  flex: 1;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  padding: 0 16px;
+}
+
+/* Style cho cả 2 nút điều hướng - Nền trắng, viền xám nhạt, chữ xanh nhạt */
+.assessment-nav-btn {
   min-width: 120px;
   height: 48px; /* Cùng height với submit button */
   font-weight: 600;
@@ -246,6 +257,29 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  background-color: #ffffff !important;
+  border: 1px solid #d1d5db !important; /* Viền xám nhạt */
+  color: #3b82f6 !important; /* Chữ màu xanh nhạt */
+  transition: all 0.2s ease;
+}
+
+.assessment-nav-btn:hover:not(:disabled) {
+  background-color: #3b82f6 !important; /* Nền xanh nhạt khi hover */
+  border-color: #3b82f6 !important;
+  color: #ffffff !important; /* Chữ trắng khi hover */
+}
+
+.assessment-nav-btn:active:not(:disabled) {
+  background-color: #2563eb !important; /* Xanh đậm hơn khi active */
+  border-color: #2563eb !important;
+}
+
+.assessment-nav-btn:disabled {
+  background-color: #f9fafb !important;
+  border-color: #e5e7eb !important;
+  color: #9ca3af !important;
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 /* Sidebar */
@@ -315,14 +349,14 @@
 
 .assessment-page-question-nav-btn:hover:not(.active):not(.answered) {
   border: 2px solid #6b7280; /* Giữ viền đen nhạt khi hover */
-  background-color: #eff6ff;
-  color: #3b82f6;
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2); /* Shadow khi hover */
+  background-color: #eff6ff; /* Nền xanh nhạt */
+  color: #3b82f6; /* Màu xanh nhạt chủ đạo */
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2); /* Shadow xanh khi hover */
 }
 
 .assessment-page-question-nav-btn:focus {
   outline: none; /* Bỏ viền focus */
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); /* Thay bằng shadow nhẹ nếu cần */
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); /* Shadow xanh nhẹ */
 }
 
 /* Màu trắng - câu chưa trả lời (default) */
@@ -423,10 +457,10 @@
 .assessment-review-correct-answer-box {
   margin-top: 16px;
   padding: 16px;
-  background-color: #eff6ff;
-  border: 1px solid #3b82f6;
+  background-color: #eff6ff; /* Nền xanh nhạt */
+  border: 1px solid #3b82f6; /* Màu xanh nhạt chủ đạo */
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 1px 3px rgba(59, 130, 246, 0.1); /* Shadow xanh nhạt */
 }
 
 .assessment-review-correct-answer-header {
@@ -434,21 +468,21 @@
   align-items: center;
   margin-bottom: 8px;
   font-weight: 600;
-  color: #3b82f6;
+  color: #3b82f6; /* Màu xanh nhạt chủ đạo */
 }
 
 .assessment-review-correct-answer-content {
-  color: #1e40af;
+  color: #1e40af; /* Xanh đậm cho text */
   font-size: 1rem;
   line-height: 1.6;
   padding-left: 0;
 }
 
-/* Submit button styles - Orange như trong hình */
+/* Submit button styles - Orange khi enable, xanh khi hover */
 .assessment-submit-btn {
   min-width: 120px;
   font-weight: 600;
-  background-color: #f97316; /* Orange */
+  background-color: #f97316; /* Orange khi enable */
   border-color: #f97316;
   color: #ffffff;
   height: 48px; /* Cùng height với navigation buttons */
@@ -463,20 +497,18 @@
   border: none;
   width: 100%;
   pointer-events: auto !important;
+  transition: all 0.2s ease;
 }
 
 .assessment-submit-btn:hover:not(:disabled) {
-  background-color: #ea580c;
-  border-color: #ea580c;
+  background-color: #3b82f6; /* Xanh nhạt khi hover */
+  border-color: #3b82f6;
 }
 
 .assessment-submit-btn:active:not(:disabled) {
   transform: scale(0.98);
-}
-
-.assessment-submit-btn:hover:not(:disabled) {
-  background-color: #ea580c;
-  border-color: #ea580c;
+  background-color: #2563eb; /* Xanh đậm hơn khi active */
+  border-color: #2563eb;
 }
 
 .assessment-submit-btn:disabled {

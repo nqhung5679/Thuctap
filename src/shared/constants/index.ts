@@ -40,9 +40,12 @@ export const API_ENDPOINTS = {
   },
   ASSESSMENT: {
     OVERVIEW: '/api/roadmaps/:roadmapId/assessments/:assessmentId/overview',
-    START_SESSION: '/api/sessions/start',
-    GET_SESSION: '/api/sessions/:session_key',
-    SUBMIT_SESSION: '/api/sessions/:session_key/submit',
+    // Backend endpoints (match với ApiSessionController)
+    START_SESSION: '/api/roadmaps/:roadmapId/sessions',
+    GET_SESSION_EXAM: '/api/roadmaps/:roadmapId/sessions/:sessionId/exam',
+    SUBMIT_SESSION: '/api/roadmaps/:roadmapId/sessions/:sessionId/submit',
+    GET_SESSION_RESULT: '/api/roadmaps/:roadmapId/sessions/:sessionId',
+    // History endpoints (chưa có ở backend, giữ lại để tương lai)
     HISTORY: '/api/sessions/history',
     HISTORY_DETAIL: '/api/sessions/history/:session_id',
   },

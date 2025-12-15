@@ -42,15 +42,24 @@ export function NodeDetailModal({
       const loadAssessment = () => {
         setLoadingAssessment(true)
         try {
+          // Debug: Log node data to see what we're getting from API
+          console.log('[NodeDetailModal] Node data:', node.data)
+          console.log('[NodeDetailModal] Assessment overview:', node.data.assessmentOverview)
+          console.log('[NodeDetailModal] All node.data keys:', Object.keys(node.data))
+          
           // Check if assessment overview is already available in node data
-          const assessmentOverview = node.data.assessmentOverview as AssessmentOverviewApiData | null | undefined
+          // Support both camelCase and snake_case from API
+          const assessmentOverview = (node.data.assessmentOverview || 
+            (node.data as any).assessment_overview) as AssessmentOverviewApiData | null | undefined
           
           if (assessmentOverview) {
+            console.log('[NodeDetailModal] Found assessment overview:', assessmentOverview)
             // Use assessment overview from node data (already loaded from API)
             const assessmentData = mapApiResponseToAssessmentInfo(assessmentOverview)
             setAssessment(assessmentData)
             setLoadingAssessment(false)
           } else {
+            console.warn('[NodeDetailModal] No assessment overview found in node data')
             // This should not happen if API is working correctly
             setAssessment(null)
             setLoadingAssessment(false)
@@ -160,6 +169,7 @@ export function NodeDetailModal({
           loading={loadingAssessment}
           onClose={handleClosePreAssessment}
           onStart={handleStartAssessment}
+          roadmapId={roadmapIdParam ? parseInt(roadmapIdParam, 10) : undefined}
         />
       )}
     </div>

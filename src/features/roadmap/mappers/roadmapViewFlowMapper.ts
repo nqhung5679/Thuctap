@@ -57,6 +57,14 @@ function mapApiNodesToFlowNodes(
   apiNodes: RoadmapViewApiNode[]
 ): Node<RoadmapFlowNodeData>[] {
   return apiNodes.map<Node<RoadmapFlowNodeData>>((apiNode) => {
+    // Debug: Log first node to see API response structure
+    if (apiNodes.indexOf(apiNode) === 0) {
+      console.log('[RoadmapViewFlowMapper] Sample API node:', apiNode)
+      console.log('[RoadmapViewFlowMapper] Assessment overview keys:', 
+        apiNode.assessmentOverview ? Object.keys(apiNode.assessmentOverview) : 'none',
+        (apiNode as any).assessment_overview ? Object.keys((apiNode as any).assessment_overview) : 'none')
+    }
+    
     const rawNodeType = apiNode.node_type ?? ''
     const nodeKind = mapNodeTypeToNodeKind(rawNodeType)
 
@@ -75,7 +83,8 @@ function mapApiNodesToFlowNodes(
         nodeKind,
         parentNodeKey: apiNode.parent_node_key,
         rawDataJson: apiNode.data_json ?? null,
-        assessmentOverview: apiNode.assessmentOverview ?? null, // Preserve assessment overview from API
+        // Support both camelCase and snake_case from API (backend uses @JsonProperty("assessment_overview"))
+        assessmentOverview: apiNode.assessmentOverview ?? (apiNode as any).assessment_overview ?? null,
       },
     }
   })

@@ -170,6 +170,8 @@ export interface AssessmentHistory {
 export interface AssessmentInfo {
   id: number
   title: string // Tiêu đề bài kiểm tra
+  description?: string // Mô tả bài kiểm tra (từ API)
+  type?: string // Loại bài kiểm tra (QUIZ, EXAM, etc.) từ API
   metadata: AssessmentMetadata
   instructions: string[] // Hướng dẫn & Quy định
   importantNotes: string[] // Các lưu ý quan trọng
@@ -276,6 +278,7 @@ export interface SessionStartResponseData {
   session_key: string
   time_limit_minutes: number
   started_at: string // ISO 8601 format: "2025-12-09T08:00:00Z"
+  remaining_seconds?: number // Thời gian còn lại tính từ backend
 }
 
 export interface SessionStartApiResponse {
