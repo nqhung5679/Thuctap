@@ -88,7 +88,6 @@
   flex-direction: column;
   gap: 14px;
   min-height: 0;
-  /* Custom scrollbar styling */
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 #f1f5f9;
 }
@@ -154,7 +153,6 @@
   padding: 40px;
 }
 
-/* Section */
 .assessment-overview-section {
   display: flex;
   flex-direction: column;
@@ -174,7 +172,6 @@
   border-bottom: 1px solid #e5e7eb;
 }
 
-/* Metadata */
 .assessment-overview-metadata {
   display: flex;
   flex-direction: column;
@@ -208,7 +205,6 @@
   font-weight: 600;
 }
 
-/* Question Types */
 .assessment-overview-question-types {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -249,7 +245,6 @@
   margin: 0;
 }
 
-/* Instructions */
 .assessment-overview-instructions {
   list-style: none;
   padding: 0;
@@ -280,8 +275,6 @@
   margin-top: 1px;
 }
 
-/* Important Notes - New Compact Design */
-
 .assessment-overview-notes .assessment-overview-section-title {
   margin-left: 0;
   padding-left: 0;
@@ -294,7 +287,6 @@
   border-radius: 6px;
   padding: 12px;
 }
-
 
 .assessment-overview-note-item-compact {
   display: flex;
@@ -356,7 +348,6 @@
   margin-top: 2px;
 }
 
-/* Legacy styles for backward compatibility */
 .assessment-overview-important-notes {
   list-style: none;
   padding: 0;
@@ -385,8 +376,6 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
-
-/* History */
 
 .assessment-overview-history .assessment-overview-section-title {
   margin-left: 0;
@@ -433,7 +422,6 @@
   font-weight: 600;
 }
 
-/* Footer */
 .assessment-overview-modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -491,7 +479,6 @@
   box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
 }
 
-/* Responsive */
 @media (max-width: 768px) {
   .assessment-overview-modal {
     max-width: 100%;
@@ -553,4 +540,3 @@
     gap: 4px;
   }
 }
-

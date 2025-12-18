@@ -1,4 +1,3 @@
-
 import { get, post } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import type {
@@ -14,17 +13,24 @@ import type {
   ApiResponse,
 } from '../types'
 
-
 interface BackendSessionStartResponse {
-  sessionId: number
-  assessmentId: number
-  assessmentName: string
-  userId: number
-  sessionKey: string
-  timeLimitMinutes: number
-  startedAt: string // ISO 8601
-  status: string
-  remainingSeconds: number
+  sessionId?: number
+  assessmentId?: number
+  assessmentName?: string
+  userId?: number
+  sessionKey?: string
+  timeLimitMinutes?: number
+  startedAt?: string
+  status?: string
+  remainingSeconds?: number
+  session_id?: number
+  assessment_id?: number
+  assessment_name?: string
+  user_id?: number
+  session_key?: string
+  time_limit_minutes?: number
+  started_at?: string
+  remaining_seconds?: number
 }
 
 interface BackendClientOption {
@@ -95,25 +101,12 @@ interface BackendSessionResponse {
   remainingSeconds: number
 }
 
+interface ExtendedSessionQuestionItem extends SessionQuestionItem {
+  _optionIdMap?: Map<string, number>
+}
 
-/**
- * Map Backend SessionStartResponse -> Frontend SessionStartApiResponse
- */
-function mapBackendStartResponse(backend: BackendSessionStartResponse): SessionStartApiResponse {
-  return {
-    success: true,
-    message: 'Session started successfully',
-    data: {
-      id: backend.sessionId,
-      assessment_id: backend.assessmentId,
-      user_id: backend.userId,
-      session_key: backend.sessionKey,
-      time_limit_minutes: backend.timeLimitMinutes,
-      started_at: backend.startedAt,
-      remaining_seconds: backend.remainingSeconds || undefined,
-    },
-    error: null,
-  }
+function getValueWithFallback<T>(primary: T | undefined, fallback: T | undefined): T | undefined {
+  return primary ?? fallback
 }
 
 function mapOptionIdToKey(optionId: number, options: BackendClientOption[]): string {
@@ -122,50 +115,72 @@ function mapOptionIdToKey(optionId: number, options: BackendClientOption[]): str
   return String.fromCharCode(65 + index)
 }
 
-interface ExtendedSessionQuestionItem extends SessionQuestionItem {
-  _optionIdMap?: Map<string, number>
+function mapBackendStartResponse(backend: BackendSessionStartResponse): SessionStartApiResponse {
+  const sessionId = getValueWithFallback(backend.sessionId, backend.session_id)
+  const assessmentId = getValueWithFallback(backend.assessmentId, backend.assessment_id)
+  const assessmentName = getValueWithFallback(backend.assessmentName, backend.assessment_name)
+  const userId = getValueWithFallback(backend.userId, backend.user_id)
+  const sessionKey = getValueWithFallback(backend.sessionKey, backend.session_key)
+  const timeLimitMinutes = getValueWithFallback(backend.timeLimitMinutes, backend.time_limit_minutes) ?? 0
+  const startedAt = getValueWithFallback(backend.startedAt, backend.started_at) ?? ''
+  const remainingSeconds = getValueWithFallback(backend.remainingSeconds, backend.remaining_seconds)
+  
+  return {
+    success: true,
+    message: 'Session started successfully',
+    data: {
+      id: sessionId ?? 0,
+      assessment_id: assessmentId ?? 0,
+      assessment_name: assessmentName,
+      user_id: userId ?? 0,
+      session_key: sessionKey ?? '',
+      time_limit_minutes: timeLimitMinutes,
+      started_at: startedAt,
+      remaining_seconds: remainingSeconds !== undefined ? remainingSeconds : undefined,
+    },
+    error: null,
+  }
 }
-interface ExtendedSessionQuestionItem extends SessionQuestionItem {
-  _optionIdMap?: Map<string, number> // Map option key (A, B, C) -> option id (Long)
+
+function mapUserAnswerJsonToFrontend(
+  submittedData: BackendUserAnswerState['submittedData'],
+  options?: BackendClientOption[]
+): SessionQuestionItem['user_answer_json'] {
+  if (!submittedData) return null
+
+  if (submittedData.selectedOptionId !== undefined && options) {
+    return { selected_key: mapOptionIdToKey(submittedData.selectedOptionId, options) }
+  }
+  
+  if (submittedData.selectedOptionIds && options) {
+    return { selected_keys: submittedData.selectedOptionIds.map(id => mapOptionIdToKey(id, options)) }
+  }
+  
+  if (submittedData.textAnswer) {
+    return { text: submittedData.textAnswer }
+  }
+
+  return null
 }
 
 function mapBackendQuestionToFrontend(
-  backendQ: BackendQuestion,
+  backendQuestion: BackendQuestion,
   userAnswerState?: BackendUserAnswerState
 ): ExtendedSessionQuestionItem {
   const optionIdMap = new Map<string, number>()
-  const options: SessionQuestionOption[] | undefined = backendQ.options?.map((opt, idx) => {
+  const options: SessionQuestionOption[] | undefined = backendQuestion.options?.map((opt, idx) => {
     const key = String.fromCharCode(65 + idx)
     optionIdMap.set(key, opt.id)
-    return {
-      key,
-      text: opt.text,
-    }
+    return { key, text: opt.text }
   })
 
-  let userAnswerJson: SessionQuestionItem['user_answer_json'] = null
-  if (userAnswerState?.submittedData) {
-    const submitted = userAnswerState.submittedData
-    if (submitted.selectedOptionId !== undefined && backendQ.options) {
-      userAnswerJson = {
-        selected_key: mapOptionIdToKey(submitted.selectedOptionId, backendQ.options),
-      }
-    } else if (submitted.selectedOptionIds && backendQ.options) {
-      userAnswerJson = {
-        selected_keys: submitted.selectedOptionIds.map(id => mapOptionIdToKey(id, backendQ.options!)),
-      }
-    } else if (submitted.textAnswer) {
-      userAnswerJson = {
-        text: submitted.textAnswer,
-      }
-    }
-  }
+  const userAnswerJson = mapUserAnswerJsonToFrontend(userAnswerState?.submittedData, backendQuestion.options)
 
   return {
-    id: backendQ.id,
-    question_text: backendQ.questionContent,
-    question_type: backendQ.questionType,
-    score_points: backendQ.score ? Number(backendQ.score) : 0,
+    id: backendQuestion.id,
+    question_text: backendQuestion.questionContent,
+    question_type: backendQuestion.questionType,
+    score_points: backendQuestion.score ? Number(backendQuestion.score) : 0,
     user_answer_json: userAnswerJson,
     options,
     _optionIdMap: optionIdMap,
@@ -193,46 +208,43 @@ function mapBackendExamPageToFrontend(
   }
 }
 
+function buildBackendAnswerJson(
+  userAnswer: SubmitAssessmentRequest['answers'][0]['user_answer'],
+  optionIdMap?: Map<string, number>
+): Record<string, any> {
+  const answerJson: Record<string, any> = {}
+
+  if ((userAnswer.type === 'single_choice' || userAnswer.type === 'true_false') && userAnswer.selected_key && optionIdMap) {
+    const optionId = optionIdMap.get(userAnswer.selected_key)
+    if (optionId !== undefined) {
+      answerJson.selectedOptionId = optionId
+    }
+  } else if (userAnswer.type === 'multiple_choice' && userAnswer.selected_keys && optionIdMap) {
+    const optionIds = userAnswer.selected_keys
+      .map(key => optionIdMap.get(key))
+      .filter((id): id is number => id !== undefined)
+    if (optionIds.length > 0) {
+      answerJson.selectedOptionIds = optionIds
+    }
+  } else if ((userAnswer.type === 'fill_blank' || userAnswer.type === 'essay') && userAnswer.text) {
+    answerJson.textAnswer = userAnswer.text
+  }
+
+  return answerJson
+}
+
 function mapFrontendAnswerToBackend(
   questionId: number,
   userAnswer: SubmitAssessmentRequest['answers'][0]['user_answer'],
   optionIdMap?: Map<string, number>
 ): {
   questionId: number
-  userAnswerJson: {
-    selectedOptionId?: number
-    selectedOptionIds?: number[]
-    textAnswer?: string
-  }
+  userAnswerJson: Record<string, any>
   isFlagged?: boolean
 } {
-  const answerJson: any = {}
-
-  if (userAnswer.type === 'single_choice' || userAnswer.type === 'true_false') {
-    if (userAnswer.selected_key && optionIdMap) {
-      const optionId = optionIdMap.get(userAnswer.selected_key)
-      if (optionId !== undefined) {
-        answerJson.selectedOptionId = optionId
-      }
-    }
-  } else if (userAnswer.type === 'multiple_choice') {
-    if (userAnswer.selected_keys && optionIdMap) {
-      const optionIds = userAnswer.selected_keys
-        .map(key => optionIdMap.get(key))
-        .filter((id): id is number => id !== undefined)
-      if (optionIds.length > 0) {
-        answerJson.selectedOptionIds = optionIds
-      }
-    }
-  } else if (userAnswer.type === 'fill_blank' || userAnswer.type === 'essay') {
-    if (userAnswer.text) {
-      answerJson.textAnswer = userAnswer.text
-    }
-  }
-
   return {
     questionId,
-    userAnswerJson: answerJson,
+    userAnswerJson: buildBackendAnswerJson(userAnswer, optionIdMap),
     isFlagged: false,
   }
 }
@@ -257,35 +269,75 @@ function mapBackendSessionResponseToSubmitResponse(
   }
 }
 
+function mapUserAnswerJsonForReview(
+  userAnswerJson: BackendSessionAnswerResponse['userAnswerJson'],
+  questionOptions?: BackendClientOption[]
+): Record<string, any> {
+  const result: Record<string, any> = {}
+  const originalData = { ...userAnswerJson }
+
+  if (userAnswerJson.selectedOptionId !== undefined && questionOptions) {
+    const mappedKey = mapOptionIdToKey(userAnswerJson.selectedOptionId, questionOptions)
+    result.selected_key = mappedKey
+    
+    if (mappedKey === undefined || mappedKey === null) {
+      result.selectedOptionId = userAnswerJson.selectedOptionId
+    }
+  } else if (userAnswerJson.selectedOptionIds && questionOptions) {
+    const mappedKeys = userAnswerJson.selectedOptionIds.map(id => mapOptionIdToKey(id, questionOptions))
+    result.selected_keys = mappedKeys
+    
+    if (mappedKeys.length === 0 || mappedKeys.some(k => k === undefined || k === null)) {
+      result.selectedOptionIds = userAnswerJson.selectedOptionIds
+    }
+  } else if (userAnswerJson.textAnswer) {
+    result.text = userAnswerJson.textAnswer
+  }
+  
+  if (Object.keys(result).length === 0 && originalData) {
+    return originalData as Record<string, any>
+  }
+  
+  if (originalData.selectedOptionIds) {
+    result.selectedOptionIds = originalData.selectedOptionIds
+  }
+  if (originalData.selectedOptionId !== undefined) {
+    result.selectedOptionId = originalData.selectedOptionId
+  }
+
+  return result
+}
+
+function mapCorrectAnswerJsonForReview(
+  correctAnswerJson: BackendSessionAnswerResponse['correctAnswerJson'],
+  questionOptions?: BackendClientOption[]
+): Record<string, any> | null {
+  if (!correctAnswerJson) return null
+
+  const result: Record<string, any> = {}
+
+  if (correctAnswerJson.selectedOptionIds?.length && questionOptions) {
+    result.selected_keys = correctAnswerJson.selectedOptionIds.map(id => mapOptionIdToKey(id, questionOptions))
+  } else if (correctAnswerJson.selectedOptionId !== undefined && correctAnswerJson.selectedOptionId !== null && questionOptions) {
+    result.selected_key = mapOptionIdToKey(correctAnswerJson.selectedOptionId, questionOptions)
+  } else if (correctAnswerJson.textAnswer) {
+    result.text = correctAnswerJson.textAnswer
+  } else {
+    return correctAnswerJson as Record<string, any>
+  }
+
+  return result
+}
+
 function mapBackendAnswerToReview(
   backend: BackendSessionAnswerResponse,
   questionOptions?: BackendClientOption[]
 ): SessionHistoryDetailApiResponse['data']['userAnswers'][0] {
-  let userAnswerJson: any = {}
-  if (backend.userAnswerJson) {
-    if (backend.userAnswerJson.selectedOptionId !== undefined && questionOptions) {
-      userAnswerJson.selected_key = mapOptionIdToKey(backend.userAnswerJson.selectedOptionId, questionOptions)
-    } else if (backend.userAnswerJson.selectedOptionIds && questionOptions) {
-      userAnswerJson.selected_keys = backend.userAnswerJson.selectedOptionIds.map(id =>
-        mapOptionIdToKey(id, questionOptions)
-      )
-    } else if (backend.userAnswerJson.textAnswer) {
-      userAnswerJson.text = backend.userAnswerJson.textAnswer
-    }
-  }
-
-  let correctAnswerJson: any = {}
-  if (backend.correctAnswerJson) {
-    if (backend.correctAnswerJson.selectedOptionId !== undefined && questionOptions) {
-      correctAnswerJson.selected_key = mapOptionIdToKey(backend.correctAnswerJson.selectedOptionId, questionOptions)
-    } else if (backend.correctAnswerJson.selectedOptionIds && questionOptions) {
-      correctAnswerJson.selected_keys = backend.correctAnswerJson.selectedOptionIds.map(id =>
-        mapOptionIdToKey(id, questionOptions)
-      )
-    } else if (backend.correctAnswerJson.textAnswer) {
-      correctAnswerJson.text = backend.correctAnswerJson.textAnswer
-    }
-  }
+  const userAnswerJson = backend.userAnswerJson 
+    ? mapUserAnswerJsonForReview(backend.userAnswerJson, questionOptions)
+    : {}
+  
+  const correctAnswerJson = mapCorrectAnswerJsonForReview(backend.correctAnswerJson, questionOptions) || {}
 
   return {
     id: backend.id,
@@ -337,29 +389,20 @@ function mapBackendSessionToHistoryDetail(
   }
 }
 
-
 export async function startSession(
   roadmapId: number,
   request: SessionStartRequest
 ): Promise<SessionStartApiResponse> {
-  try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.START_SESSION.replace(':roadmapId', roadmapId.toString())
-    
-    const backendRequest = {
-      assessmentId: request.assessment_id,
-    }
+  const endpoint = API_ENDPOINTS.ASSESSMENT.START_SESSION.replace(':roadmapId', roadmapId.toString())
+  const backendRequest = { assessmentId: request.assessment_id }
 
-    const response = await post<ApiResponse<BackendSessionStartResponse>>(endpoint, backendRequest)
-    
-    if (!response.success || !response.data) {
-      throw new Error('Failed to start session')
-    }
-
-    return mapBackendStartResponse(response.data)
-  } catch (error: any) {
-    console.error('Error starting session:', error)
-    throw error
+  const response = await post<ApiResponse<BackendSessionStartResponse>>(endpoint, backendRequest)
+  
+  if (!response.success || !response.data) {
+    throw new Error('Failed to start session')
   }
+
+  return mapBackendStartResponse(response.data)
 }
 
 export async function getSessionDetails(
@@ -370,51 +413,45 @@ export async function getSessionDetails(
   questionsWithMapping?: ExtendedSessionQuestionItem[]
   backendQuestions?: BackendQuestion[] 
 }> {
-  try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_EXAM
-      .replace(':roadmapId', roadmapId.toString())
-      .replace(':sessionId', sessionId.toString())
+  const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_EXAM
+    .replace(':roadmapId', roadmapId.toString())
+    .replace(':sessionId', sessionId.toString())
 
-    const firstResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
+  const firstResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
+    page: 0,
+    size: 1,
+  })
+
+  if (!firstResponse.success || !firstResponse.data) {
+    throw new Error('Failed to fetch session details')
+  }
+
+  const firstExamData = firstResponse.data
+  const totalQuestions = firstExamData.all_question_ids?.length || 0
+
+  let examData = firstExamData
+  if (totalQuestions > examData.questions.length && totalQuestions > 0) {
+    const fullResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
       page: 0,
-      size: 1,
+      size: totalQuestions,
     })
 
-    if (!firstResponse.success || !firstResponse.data) {
-      throw new Error('Failed to fetch session details')
+    if (fullResponse.success && fullResponse.data) {
+      examData = fullResponse.data
     }
+  }
 
-    const firstExamData = firstResponse.data
-    const totalQuestions = firstExamData.all_question_ids?.length || 0
+  const frontendResponse = mapBackendExamPageToFrontend(examData, assessmentTitle || '')
+  
+  const questionsWithMapping = examData.questions.map(q => {
+    const userAnswerState = examData.sessionState[q.id]
+    return mapBackendQuestionToFrontend(q, userAnswerState)
+  })
 
-    let examData = firstExamData
-    if (totalQuestions > examData.questions.length && totalQuestions > 0) {
-      const fullResponse = await get<ApiResponse<BackendExamPageResponse>>(endpoint, {
-        page: 0,
-        size: totalQuestions,
-      })
-
-      if (fullResponse.success && fullResponse.data) {
-        examData = fullResponse.data
-      }
-    }
-
-    // Sử dụng assessmentTitle từ API, không hardcode fallback
-    const frontendResponse = mapBackendExamPageToFrontend(examData, assessmentTitle || '')
-    
-    const questionsWithMapping = examData.questions.map(q => {
-      const userAnswerState = examData.sessionState[q.id]
-      return mapBackendQuestionToFrontend(q, userAnswerState)
-    })
-
-    return {
-      ...frontendResponse,
-      questionsWithMapping,
-      backendQuestions: examData.questions,
-    }
-  } catch (error) {
-    console.error('Error fetching session details:', error)
-    throw error
+  return {
+    ...frontendResponse,
+    questionsWithMapping,
+    backendQuestions: examData.questions,
   }
 }
 
@@ -425,80 +462,44 @@ export async function submitAssessment(
   request: SubmitAssessmentRequest,
   questions?: ExtendedSessionQuestionItem[]
 ): Promise<SubmitAssessmentApiResponse> {
-  try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.SUBMIT_SESSION
-      .replace(':roadmapId', roadmapId.toString())
-      .replace(':sessionId', sessionId.toString())
+  const endpoint = API_ENDPOINTS.ASSESSMENT.SUBMIT_SESSION
+    .replace(':roadmapId', roadmapId.toString())
+    .replace(':sessionId', sessionId.toString())
 
-    const questionMap = new Map<number, ExtendedSessionQuestionItem>()
-    if (questions) {
-      questions.forEach(q => {
-        questionMap.set(q.id, q)
-      })
-    }
-
-    const userAnswers = request.answers.map(answerItem => {
-      const question = questionMap.get(answerItem.question_id) as ExtendedSessionQuestionItem | undefined
-      if (!question) {
-        throw new Error(`Question ${answerItem.question_id} not found`)
-      }
-
-      const backendAnswer = mapFrontendAnswerToBackend(
-        answerItem.question_id,
-        answerItem.user_answer,
-        question._optionIdMap
-      )
-
-      return backendAnswer
-    })
-
-    const backendRequest = {
-      sessionId,
-      sessionKey,
-      userAnswers,
-    }
-
-    console.log('[submitAssessment] Request:', {
-      endpoint,
-      roadmapId,
-      sessionId,
-      sessionKey,
-      userAnswersCount: userAnswers.length,
-      backendRequest: {
-        sessionId,
-        sessionKey,
-        userAnswersCount: userAnswers.length,
-      }
-    })
-
-    const response = await post<ApiResponse<BackendSessionResponse>>(endpoint, backendRequest)
-
-    console.log('[submitAssessment] Response:', response)
-
-    if (!response.success || !response.data) {
-      let errorMsg = 'Failed to submit assessment'
-      if (response.error) {
-        if (typeof response.error === 'string') {
-          errorMsg = response.error
-        } else if (typeof response.error === 'object' && response.error !== null) {
-          errorMsg = (response.error as any).message || JSON.stringify(response.error)
-        }
-      }
-      console.error('[submitAssessment] Failed response:', response)
-      throw new Error(errorMsg)
-    }
-
-    return mapBackendSessionResponseToSubmitResponse(response.data)
-  } catch (error: any) {
-    console.error('Error submitting assessment:', error)
-    if (error.response?.data) {
-      console.error('Error response data:', error.response.data)
-    }
-    if (error.message) {
-      console.error('Error message:', error.message)
-    }
-    throw error
+  const questionMap = new Map<number, ExtendedSessionQuestionItem>()
+  if (questions) {
+    questions.forEach(q => questionMap.set(q.id, q))
   }
+
+  const userAnswers = request.answers.map(answerItem => {
+    const question = questionMap.get(answerItem.question_id) as ExtendedSessionQuestionItem | undefined
+    if (!question) {
+      throw new Error(`Question ${answerItem.question_id} not found`)
+    }
+
+    return mapFrontendAnswerToBackend(
+      answerItem.question_id,
+      answerItem.user_answer,
+      question._optionIdMap
+    )
+  })
+
+  const backendRequest = { sessionId, sessionKey, userAnswers }
+  const response = await post<ApiResponse<BackendSessionResponse>>(endpoint, backendRequest)
+
+  if (!response.success || !response.data) {
+    let errorMsg = 'Failed to submit assessment'
+    if (response.error) {
+      if (typeof response.error === 'string') {
+        errorMsg = response.error
+      } else if (typeof response.error === 'object' && response.error !== null) {
+        errorMsg = (response.error as any).message || JSON.stringify(response.error)
+      }
+    }
+    throw new Error(errorMsg)
+  }
+
+  return mapBackendSessionResponseToSubmitResponse(response.data)
 }
 
 export async function getSessionHistoryDetail(
@@ -506,25 +507,17 @@ export async function getSessionHistoryDetail(
   sessionId: number,
   questions?: BackendQuestion[]
 ): Promise<SessionHistoryDetailApiResponse> {
-  try {
-    const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_RESULT
-      .replace(':roadmapId', roadmapId.toString())
-      .replace(':sessionId', sessionId.toString())
+  const endpoint = API_ENDPOINTS.ASSESSMENT.GET_SESSION_RESULT
+    .replace(':roadmapId', roadmapId.toString())
+    .replace(':sessionId', sessionId.toString())
 
-    const response = await get<ApiResponse<BackendSessionResponse>>(endpoint)
+  const response = await get<ApiResponse<BackendSessionResponse>>(endpoint)
 
-    if (!response.success || !response.data) {
-      throw new Error('Failed to fetch session detail')
-    }
-
-    if (!response.data) {
-      throw new Error('Session data is null')
-    }
-    return mapBackendSessionToHistoryDetail(response.data, questions)
-  } catch (error) {
-    console.error('Error fetching session history detail:', error)
-    throw error
+  if (!response.success || !response.data) {
+    throw new Error('Failed to fetch session detail')
   }
+
+  return mapBackendSessionToHistoryDetail(response.data, questions)
 }
 
 export async function getSessionHistory(

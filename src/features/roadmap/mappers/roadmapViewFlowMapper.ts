@@ -25,7 +25,7 @@ export type RoadmapFlowNodeData = {
   nodeKind: RoadmapFlowNodeKind
   parentNodeKey: string | null
   rawDataJson: Record<string, unknown> | null
-  assessmentOverview?: import('../types').AssessmentOverviewApiData | null // Assessment overview from API
+  assessmentOverview?: import('../types').AssessmentOverviewApiData | null
 }
 
 export type RoadmapFlowEdgeData = {
@@ -57,14 +57,6 @@ function mapApiNodesToFlowNodes(
   apiNodes: RoadmapViewApiNode[]
 ): Node<RoadmapFlowNodeData>[] {
   return apiNodes.map<Node<RoadmapFlowNodeData>>((apiNode) => {
-    // Debug: Log first node to see API response structure
-    if (apiNodes.indexOf(apiNode) === 0) {
-      console.log('[RoadmapViewFlowMapper] Sample API node:', apiNode)
-      console.log('[RoadmapViewFlowMapper] Assessment overview keys:', 
-        apiNode.assessmentOverview ? Object.keys(apiNode.assessmentOverview) : 'none',
-        (apiNode as any).assessment_overview ? Object.keys((apiNode as any).assessment_overview) : 'none')
-    }
-    
     const rawNodeType = apiNode.node_type ?? ''
     const nodeKind = mapNodeTypeToNodeKind(rawNodeType)
 
@@ -83,7 +75,6 @@ function mapApiNodesToFlowNodes(
         nodeKind,
         parentNodeKey: apiNode.parent_node_key,
         rawDataJson: apiNode.data_json ?? null,
-        // Support both camelCase and snake_case from API (backend uses @JsonProperty("assessment_overview"))
         assessmentOverview: apiNode.assessmentOverview ?? (apiNode as any).assessment_overview ?? null,
       },
     }
@@ -101,25 +92,15 @@ function mapApiEdgesToFlowEdges(
       sourceKind === targetKind ? ROADMAP_EDGE_KIND_SAME_LEVEL : ROADMAP_EDGE_KIND_PARENT_CHILD
     const isParentChild = edgeKind === ROADMAP_EDGE_KIND_PARENT_CHILD
 
-    // Read edge styles from data_json
     const styleData = (apiEdge.data_json ?? {}) as Record<string, any>
-    
-    // Stroke color from data_json or default
     const strokeColor = styleData.strokeColor ?? styleData.color ?? ROADMAP_EDGE_COLOR
-    
-    // Stroke width (thickness)
     const strokeWidth = styleData.thickness ?? styleData.strokeWidth ?? 1
-    
-    // Opacity (0-1 or 0-100)
     const opacity = styleData.opacity !== undefined 
       ? (styleData.opacity > 1 ? styleData.opacity / 100 : styleData.opacity)
       : 1
-    
-    // Pattern (solid or dashed)
     const pattern = styleData.pattern ?? (isParentChild ? 'dashed' : 'solid')
     const isDashed = pattern === 'dashed' || pattern === 'Dashed'
     
-    // Build stroke style
     const strokeStyle: Record<string, string | number> = {
       stroke: strokeColor,
       strokeWidth: `${strokeWidth}px`,
@@ -155,4 +136,3 @@ function mapNodeTypeToNodeKind(
   }
   return ROADMAP_NODE_KIND_CHILD
 }
-

@@ -125,28 +125,6 @@ export function NodeDetailModal({
             </div>
           )}
 
-          {/* Resources Section */}
-          <div className="node-detail-modal-section">
-            <h3 className="node-detail-modal-section-title">Resources</h3>
-            <div className="node-detail-modal-resources">
-              <div className="node-detail-modal-resources-column">
-                <ul>
-                  <li>Documentation</li>
-                  <li>Tutorials</li>
-                  <li>Video Courses</li>
-                </ul>
-              </div>
-              <div className="node-detail-modal-resources-column">
-                <ul>
-                  <li>Practice Exercises</li>
-                  <li>Code Examples</li>
-                  <li>Reference Guides</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* Take Assessment Button */}
           <div className="node-detail-modal-actions">
             <button
               className="node-detail-modal-assessment-btn"

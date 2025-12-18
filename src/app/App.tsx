@@ -9,7 +9,6 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthPage } from '@/features/auth'
 import { Dashboard } from '@/features/dashboard'
 import { Profile } from '@/features/profile'
-import { Resources } from '@/features/resources'
 import { Support } from '@/features/support'
 import { RoadmapViewPage, AssessmentPage, AssessmentResultPage } from '@/features/roadmap'
 import { TagList } from '@/features/tag'
@@ -71,16 +70,6 @@ export default function App(): React.ReactElement {
             <ProtectedRoute>
               <UserLayout>
                 <Profile />
-              </UserLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path={ROUTES.USER.RESOURCES}
-          element={
-            <ProtectedRoute>
-              <UserLayout>
-                <Resources />
               </UserLayout>
             </ProtectedRoute>
           }
