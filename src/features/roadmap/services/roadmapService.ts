@@ -1,7 +1,6 @@
 import { get } from '@/services/api'
 import { API_ENDPOINTS } from '@/shared/constants'
 import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
-import { ROADMAP_DEFAULTS } from '../constants/messages'
 import type {
   Roadmap,
   RoadmapListResponse,
@@ -64,6 +63,7 @@ export async function getRoadmaps(
     }
 
     let roadmaps = response.data.map(mapRoadmapResponse)
+    
     if (filters?.keyword) {
       const keyword = filters.keyword.toLowerCase()
       roadmaps = roadmaps.filter((roadmap) =>
@@ -92,8 +92,6 @@ export async function getRoadmaps(
       )
     }
 
-    // Return all roadmaps without pagination
-    // Component will handle pagination client-side
     return {
       success: true,
       data: roadmaps,
@@ -191,4 +189,3 @@ export async function getRoadmapView(
     throw error
   }
 }
-

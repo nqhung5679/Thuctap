@@ -1,42 +1,31 @@
-/**
- * Roadmap feature types
- * Based on API documentation
- */
-
-// Category type
 export interface Category {
   id: number
   name: string
   description?: string
 }
 
-// Tag type
 export interface Tag {
   id: number
   name: string
 }
 
-// Roadmap type matching API response
-// Backend returns: id, name, avatarUrl, createdAt, updatedAt, authorName, category, tags
 export interface Roadmap {
   id: number
   name: string
-  avatarUrl?: string // Backend field name
-  createdAt?: string // Backend field name (ISO string)
-  updatedAt?: string // Backend field name (ISO string)
-  authorName?: string // Backend field name
+  avatarUrl?: string
+  createdAt?: string
+  updatedAt?: string
+  authorName?: string
   category: Category
   tags: Tag[]
-  // Frontend convenience fields (mapped from backend)
-  avatar_url?: string // Alias for avatarUrl
-  created_at?: string // Alias for createdAt
-  updated_at?: string // Alias for updatedAt
-  author?: string // Alias for authorName
+  avatar_url?: string
+  created_at?: string
+  updated_at?: string
+  author?: string
   icon?: string
   description?: string
 }
 
-// Pagination metadata
 export interface PaginationMeta {
   total_records: number
   items_count: number
@@ -45,14 +34,12 @@ export interface PaginationMeta {
   total_pages: number
 }
 
-// API Error response
 export interface ApiError {
   status: number
   code: string
   message: string
 }
 
-// API Response wrapper
 export interface ApiResponse<T> {
   success: boolean
   data: T | null
@@ -62,19 +49,16 @@ export interface ApiResponse<T> {
   } | null
 }
 
-// Roadmap list response
 export type RoadmapListResponse = ApiResponse<Roadmap[]>
 
-// Roadmap filters for API
 export interface RoadmapFilters {
   keyword?: string
   tag?: string
-  category?: string | number // Support both category name (string) and category ID (number)
+  category?: string | number
   page?: number
   per_page?: number
 }
 
-// Roadmap Builder JSON Structure
 export interface RoadmapNode {
   id: string
   x: number
@@ -97,22 +81,6 @@ export interface RoadmapJson {
   edges: RoadmapEdge[]
 }
 
-// Resource Response from Backend
-export interface ResourceResponse {
-  id: number
-  name: string
-  resource_type: string
-  resource_url: string
-  created_at?: string
-  updated_at?: string
-}
-
-// Roadmap View API Types
-export interface RoadmapLink {
-  id: number
-  name: string
-}
-
 export interface RoadmapViewApiNode {
   node_key: string
   name: string
@@ -122,8 +90,7 @@ export interface RoadmapViewApiNode {
   position_y: number
   parent_node_key: string | null
   data_json: Record<string, unknown> | null
-  roadmap_link?: RoadmapLink | null
-  resources?: ResourceResponse[]
+  assessmentOverview?: AssessmentOverviewApiData | null
 }
 
 export interface RoadmapViewApiEdge {
@@ -168,4 +135,258 @@ export type RoadmapViewApiResponse =
   | RoadmapViewApiSuccessResponse
   | RoadmapViewApiErrorResponse
 
+export interface AssessmentMetadata {
+  duration: number
+  questionCount: number
+  questionTypes: string[]
+  difficulty?: string
+  passingScore?: number
+}
 
+export interface AssessmentHistory {
+  highestScore?: number
+  lastAttemptDate?: string
+  attemptCount?: number
+}
+
+export interface AssessmentInfo {
+  id: number
+  title: string
+  description?: string
+  type?: string
+  metadata: AssessmentMetadata
+  instructions: string[]
+  importantNotes: string[]
+  history?: AssessmentHistory
+}
+
+export type QuestionType = 
+  | 'single_choice'
+  | 'multiple_choice'
+  | 'true_false'
+  | 'fill_blank'
+  | 'essay'
+
+export interface QuestionOption {
+  id: string
+  text: string
+  isCorrect?: boolean
+}
+
+export interface AssessmentQuestion {
+  id: string
+  questionNumber: number
+  type: QuestionType
+  question: string
+  options?: QuestionOption[]
+  correctAnswer?: string | string[]
+  points: number
+  explanation?: string
+}
+
+export interface AssessmentAnswer {
+  questionId: string
+  answer: string | string[]
+  isCorrect?: boolean
+}
+
+export interface AssessmentSession {
+  assessmentId: number
+  questions: AssessmentQuestion[]
+  answers: AssessmentAnswer[]
+  startTime: Date
+  endTime?: Date
+  timeRemaining: number
+  currentQuestionIndex: number
+}
+
+export interface AssessmentResult {
+  assessmentId: number
+  score: number
+  totalPoints: number
+  percentage: number
+  passed: boolean
+  timeSpent: number
+  answers: AssessmentAnswer[]
+  completedAt: Date
+}
+
+export interface AssessmentOverviewApiAssessment {
+  id: number
+  name: string
+  description: string
+  type: string
+  duration: string | number
+  score: number
+  passedScore: number
+}
+
+export interface AssessmentOverviewApiStats {
+  totalSessions: number
+  pass_rate?: number
+}
+
+export interface AssessmentOverviewApiData {
+  assessment: AssessmentOverviewApiAssessment
+  questionCount: number
+  stats: AssessmentOverviewApiStats
+}
+
+export interface AssessmentOverviewApiResponse {
+  success: true
+  data: AssessmentOverviewApiData
+  error: string | null
+}
+
+export interface SessionStartRequest {
+  assessment_id: number
+}
+
+export interface SessionStartResponseData {
+  id: number
+  assessment_id: number
+  assessment_name?: string
+  user_id: number
+  session_key: string
+  time_limit_minutes: number
+  started_at: string
+  remaining_seconds?: number
+}
+
+export interface SessionStartApiResponse {
+  success: boolean
+  message?: string
+  data: SessionStartResponseData
+  error: string | null
+}
+
+export interface SessionQuestionOption {
+  key: string
+  text: string
+}
+
+export interface SessionQuestionUserAnswer {
+  selected_key?: string
+  selected_keys?: string[]
+  text?: string
+}
+
+export interface SessionQuestionItem {
+  id: number
+  question_text: string
+  question_type: string
+  score_points: number
+  user_answer_json: SessionQuestionUserAnswer | null
+  options?: SessionQuestionOption[]
+}
+
+export interface SessionDetailResponseData {
+  session_id: number
+  status: string
+  assessment_title: string
+  questions: SessionQuestionItem[]
+}
+
+export interface SessionDetailApiResponse {
+  success: boolean
+  data: SessionDetailResponseData
+  error: string | null
+}
+
+export interface SubmitAnswerUserAnswer {
+  type: string
+  selected_key?: string
+  selected_keys?: string[]
+  text?: string
+}
+
+export interface SubmitAnswerItem {
+  question_id: number
+  user_answer: SubmitAnswerUserAnswer
+}
+
+export interface SubmitAssessmentRequest {
+  time_taken: number
+  answers: SubmitAnswerItem[]
+}
+
+export interface SubmitAssessmentResponseData {
+  session_id: number
+  submitted_at: string
+  time_taken: number
+  status: string
+  final_result: {
+    final_score: number
+    max_score: number
+  }
+}
+
+export interface SubmitAssessmentApiResponse {
+  success: boolean
+  message: string
+  data: SubmitAssessmentResponseData
+  error: string | null
+}
+
+export interface SessionHistoryItem {
+  session_id: number
+  assessment_id: number
+  assessment_title: string
+  user_id: number
+  score: number | null
+  max_score: number
+  status: string
+  time_taken: number | null
+  time_limit_minutes: number
+  started_at: string
+  submitted_at: string | null
+}
+
+export interface SessionHistoryPagination {
+  total_records: number
+  items_count: number
+  per_page: number
+  current_page: number
+  total_pages: number
+}
+
+export interface SessionHistoryApiResponse {
+  success: boolean
+  data: SessionHistoryItem[]
+  error: string | null
+  meta: {
+    pagination: SessionHistoryPagination
+  }
+}
+
+export interface UserAnswerReview {
+  id: number
+  questionId: number
+  userAnswerJson: SessionQuestionUserAnswer
+  isCorrectCalculated: boolean
+  scoreEarned: number
+  correctAnswerJson: SessionQuestionUserAnswer
+  explanation: string | null
+  gradedById: number | null
+}
+
+export interface SessionHistoryDetailResponseData {
+  sessionId: number
+  assessmentId: number
+  assessmentName: string
+  userId: number
+  finalScore: number
+  maxScore: number
+  status: string
+  timeTaken: number
+  timeLimitMinutes: number
+  startedAt: string
+  submittedAt: string
+  userAnswers: UserAnswerReview[]
+}
+
+export interface SessionHistoryDetailApiResponse {
+  success: boolean
+  data: SessionHistoryDetailResponseData
+  error: string | null
+}

@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
-import { Spin, Alert, Empty, Button } from 'antd'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { Spin, Alert, Empty } from 'antd'
 
 import { getRoadmapView } from '../services'
 import type { RoadmapViewApiResponse } from '../types'
@@ -126,19 +125,22 @@ export default function RoadmapViewPage(): React.ReactElement {
   if (!flowModel || flowModel.nodes.length === 0) {
     return (
       <div className="roadmap-view-container">
-        <Empty
-          description={
-            <div>
-              <div style={{ fontSize: '16px', fontWeight: 500, marginBottom: '8px' }}>
-                {ROADMAP_MESSAGES.NO_DATA_TITLE}
+        <div className="roadmap-empty-state-container">
+          <Empty
+            description={
+              <div className="roadmap-empty-state-content">
+                <h3 className="roadmap-empty-state-title">
+                  {ROADMAP_MESSAGES.NO_DATA_TITLE}
+                </h3>
+                <p className="roadmap-empty-state-description">
+                  {ROADMAP_MESSAGES.NO_DATA_DESCRIPTION}
+                </p>
               </div>
-              <div style={{ fontSize: '14px', color: '#8c8c8c' }}>
-                {ROADMAP_MESSAGES.NO_DATA_DESCRIPTION}
-              </div>
-            </div>
-          }
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-        />
+            }
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            className="roadmap-empty-state"
+          />
+        </div>
       </div>
     )
   }

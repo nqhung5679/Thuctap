@@ -6,8 +6,11 @@ import path from 'path'
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5174,
-    open: false,
+    host: true,
+    port: 5173,
+    watch: {
+      usePolling: true, 
+    }
   },
   resolve: {
     alias: {

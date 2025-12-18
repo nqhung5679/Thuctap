@@ -1,5 +1,5 @@
 export * from './roadmapService'
 export * from './categoryService'
-export * from './resourceService'
-export * from './commentService'
+export * from './assessmentService'
+export * from './sessionApi'
 

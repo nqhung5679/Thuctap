@@ -11,7 +11,6 @@ services:
     networks:
       - roadmap-network
     
-    # 1. Thêm Healthcheck: Đảm bảo Vite đã khởi động xong
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5173"]
       interval: 5s
@@ -26,7 +25,7 @@ services:
           target: /app
           ignore:
             - node_modules/
-            - .git/ # Thêm .git để tránh sync thừa
+            - .git/
         - action: rebuild
           path: package.json
 

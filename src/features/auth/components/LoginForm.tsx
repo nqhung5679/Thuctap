@@ -70,6 +70,8 @@ function LoginForm({ onSuccess, onError, onSwitchToRegister, onForgotPassword }:
             type="error"
             message={loginError}
             showIcon
+            closable
+            onClose={() => setLoginError(null)}
             className="login-form-error-alert"
             style={{ marginBottom: '10px' }}
           />

@@ -1,8 +1,8 @@
 export const ROADMAP_MESSAGES = {
   LOADING: 'Đang tải roadmap...',
   ERROR_TITLE: 'Lỗi',
-  NO_DATA_TITLE: 'Nội dung hiện đang phát triển',
-  NO_DATA_DESCRIPTION: 'Roadmap này đang được biên soạn và sẽ sớm ra mắt. Vui lòng quay lại sau!',
+  NO_DATA_TITLE: 'Content is being updated',
+  NO_DATA_DESCRIPTION: 'This roadmap is currently being compiled and will be launched soon. Please come back later!',
   ID_REQUIRED: 'Roadmap ID is required',
   INVALID_ID: 'Invalid roadmap ID',
   LOAD_FAILED: 'Failed to load roadmap',

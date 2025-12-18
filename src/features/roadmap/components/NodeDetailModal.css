@@ -259,55 +259,6 @@
   flex-shrink: 0;
 }
 
-.node-detail-modal-resources {
-  display: flex;
-  flex-direction: column;
-}
-
-.node-detail-modal-resources ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.node-detail-modal-resources li {
-  font-size: 0.9rem;
-  color: #4b5563;
-  padding-left: 0;
-  list-style: none;
-}
-
-.node-detail-modal-resource-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.node-detail-modal-resource-type {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #ffffff;
-  white-space: nowrap;
-  flex-shrink: 0;
-  min-width: 60px;
-  text-align: center;
-}
-
-.node-detail-modal-resource-link {
-  color: #3b82f6;
-  text-decoration: underline;
-  transition: color 0.2s;
-}
-
-.node-detail-modal-resource-link:hover {
-  color: #2563eb;
-}
 
 .node-detail-modal-community {
   display: flex;
@@ -739,8 +690,5 @@
     max-width: 100vw;
   }
 
-  .node-detail-modal-resources {
-    grid-template-columns: 1fr;
-  }
 }
 

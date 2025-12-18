@@ -43,6 +43,17 @@ export const API_ENDPOINTS = {
   UPLOAD: {
     UPLOAD: '/api/upload/:bucket',
   },
+  ASSESSMENT: {
+    OVERVIEW: '/api/roadmaps/:roadmapId/assessments/:assessmentId/overview',
+    // Backend endpoints (match với ApiSessionController)
+    START_SESSION: '/api/roadmaps/:roadmapId/sessions',
+    GET_SESSION_EXAM: '/api/roadmaps/:roadmapId/sessions/:sessionId/exam',
+    SUBMIT_SESSION: '/api/roadmaps/:roadmapId/sessions/:sessionId/submit',
+    GET_SESSION_RESULT: '/api/roadmaps/:roadmapId/sessions/:sessionId',
+    // History endpoints (chưa có ở backend, giữ lại để tương lai)
+    HISTORY: '/api/sessions/history',
+    HISTORY_DETAIL: '/api/sessions/history/:session_id',
+  },
 } as const
 
 // Route paths
@@ -58,6 +69,8 @@ export const ROUTES = {
     SUPPORT: '/user/support',
     ROADMAP_VIEW: '/user/roadmap/:id',
     TAGS: '/user/tags',
+    ASSESSMENT_PAGE: '/user/assessment/:id',
+    ASSESSMENT_RESULT: '/user/assessment/:id/result',
   },
   // Legacy routes (for backward compatibility)
   DASHBOARD: '/user/dashboard',

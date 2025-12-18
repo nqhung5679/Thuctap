@@ -1,5 +1,4 @@
-# --- 1. Dependencies & Logs (Quan trọng nhất để Build nhanh) ---
-# Bắt buộc loại bỏ để Docker tự cài module theo OS của nó (Linux)
+# --- 1. Dependencies & Logs ---
 node_modules
 .npm
 .yarn
@@ -9,7 +8,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# --- 2. Build Outputs (Tránh copy file build cũ ở máy thật vào) ---
+# --- 2. Build Outputs ---
 dist
 build
 out
@@ -18,15 +17,12 @@ out
 coverage
 *.tsbuildinfo
 
-# --- 3. Environment & Security (BẢO MẬT TUYỆT ĐỐI) ---
-# Không bao giờ copy file chứa key thật vào image
+# --- 3. Environment & Security ---
 .env
 .env.local
 .env.*.local
 *.pem
 *.key
-
-# Ngoại lệ: Giữ lại file ví dụ để tham khảo cấu trúc
 !.env.example
 
 # --- 4. Version Control ---
@@ -37,7 +33,7 @@ coverage
 .gitlab-ci.yml
 .circleci
 
-# --- 5. IDE & System Junk (Rác hệ thống) ---
+# --- 5. IDE & System Junk ---
 .vscode
 .idea
 *.swp
@@ -53,7 +49,6 @@ docker-compose*.yml
 .docker
 
 # --- 7. Documentation & Misc ---
-# Thường không cần docs trong Production Image
 docs
 README.md
 CHANGELOG.md
