@@ -2,19 +2,18 @@
 import { useState, useEffect, useCallback } from 'react'
 
 // 2. Third-party libraries
-import { Table, Input, Button, Space, Tag as AntTag, Spin, Alert, Empty } from 'antd'
-import { SearchOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Table, Button, Space, Tag as AntTag, Spin, Alert, Empty, Row, Col } from 'antd'
+import { ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 
 // 3. Internal imports
 import type { Tag } from '../types'
 import { getTags } from '../services'
 import { useFormError } from '@/shared/hooks'
+import { SearchFilter } from '@/shared/components'
 
 // 4. Styles
 import './TagList.css'
-
-const { Search } = Input
 
 /**
  * TagList Component
@@ -103,30 +102,34 @@ function TagList(): React.ReactElement {
     <div className="tag-list-container">
       <div className="tag-list-header">
         <h2>Tags</h2>
-        <Space>
-          <Search
-            placeholder="Search tags..."
-            allowClear
-            enterButton={<SearchOutlined />}
-            size="large"
-            onSearch={handleSearch}
-            onChange={(e) => {
-              if (!e.target.value) {
-                setSearchText('')
-                setCurrentPage(1)
-              }
-            }}
-            style={{ width: 300 }}
-          />
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={handleRefresh}
-            loading={loading}
-            size="large"
-          >
-            Refresh
-          </Button>
-        </Space>
+        <Row gutter={[16, 16]} align="middle">
+          <Col xs={24} sm={16} md={12} lg={10} xl={8}>
+            <SearchFilter
+              value={searchText}
+              onChange={(value) => {
+                setSearchText(value)
+                if (!value && currentPage !== 1) {
+                  setCurrentPage(1)
+                }
+              }}
+              onSearch={handleSearch}
+              loading={loading}
+              placeholder="Search tags..."
+              showSearchButton={false}
+            />
+          </Col>
+          <Col xs={24} sm={8} md={4} lg={4} xl={4}>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={handleRefresh}
+              loading={loading}
+              size="large"
+              block
+            >
+              Refresh
+            </Button>
+          </Col>
+        </Row>
       </div>
 
       <div className="tag-list-content">

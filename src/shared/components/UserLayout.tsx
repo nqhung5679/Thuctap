@@ -10,7 +10,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 // 3. Internal imports - Services/Utils
 import { logout } from '@/features/auth/services'
 import { ROUTES, STORAGE_KEYS } from '@/shared/constants'
-import { getStorageItem, removeStorageItem } from '@/shared/utils'
+import { getStorageItem, removeStorageItem, normalizeImageUrl } from '@/shared/utils'
 
 // 4. Types
 import type { User } from '@/features/auth/types'
@@ -34,9 +34,7 @@ interface UserLayoutProps {
 function UserLayout({ children }: UserLayoutProps): React.ReactElement {
   const navigate = useNavigate()
   const location = useLocation()
-  const [_user] = useState<User | null>(() => {
-    return getStorageItem<User>(STORAGE_KEYS.USER)
-  })
+  const [user] = useState<User | null>(() => getStorageItem<User>(STORAGE_KEYS.USER))
 
   const handleLogout = async (): Promise<void> => {
     try {
@@ -115,7 +113,14 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
         />
         <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
           <Space className="user-layout-avatar" style={{ cursor: 'pointer' }}>
-            <Avatar icon={<UserOutlined />} />
+            <Avatar
+              src={normalizeImageUrl(user?.avatarUrl)}
+              icon={!user?.avatarUrl ? <UserOutlined /> : undefined}
+            >
+              {!user?.avatarUrl && user?.firstName
+                ? `${user.firstName[0]}${user.lastName ? user.lastName[0] : ''}`.trim().toUpperCase()
+                : null}
+            </Avatar>
           </Space>
         </Dropdown>
       </Header>

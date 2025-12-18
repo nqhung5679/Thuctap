@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
 import { Spin, Alert, Empty } from 'antd'
 
@@ -10,18 +10,22 @@ import {
   type RoadmapFlowModel,
 } from '../mappers/roadmapViewFlowMapper'
 import { RoadmapFlowView } from './RoadmapFlowView'
+import { RoadmapCommunityModal } from './RoadmapCommunityModal'
 import { useFormError } from '@/shared/hooks'
 import { ROADMAP_MESSAGES } from '../constants/messages'
+import { ROUTES } from '@/shared/constants'
 
 import './RoadmapView.css'
 
 export default function RoadmapViewPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const [flowModel, setFlowModel] = useState<RoadmapFlowModel | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [roadmapName, setRoadmapName] = useState<string>('')
   const [roadmapDescription, setRoadmapDescription] = useState<string>('')
+  const [showCommunityModal, setShowCommunityModal] = useState<boolean>(false)
   const { handleError } = useFormError()
 
   useEffect(() => {
@@ -44,6 +48,28 @@ export default function RoadmapViewPage(): React.ReactElement {
         const response: RoadmapViewApiResponse = await getRoadmapView(roadmapId)
 
         if (!response.success || !response.data) {
+          // Nếu không có builder data (404), hiển thị thông báo thân thiện thay vì lỗi
+          const isNotFound = response.success === false && 
+            (response.message?.toLowerCase().includes('not found') || 
+             response.message?.toLowerCase().includes('builder data'))
+          
+          if (isNotFound) {
+            // Set flowModel null để hiển thị thông báo "Nội dung hiện đang phát triển"
+            setFlowModel(null)
+            return
+          }
+          
+          // Xử lý lỗi 403 Forbidden
+          const isForbidden = response.success === false && 
+            (response.message?.toLowerCase().includes('forbidden') || 
+             response.message?.toLowerCase().includes('permission'))
+          
+          if (isForbidden) {
+            // Set error message để hiển thị thông báo lỗi quyền truy cập
+            setError(ROADMAP_MESSAGES.FORBIDDEN_DESCRIPTION)
+            return
+          }
+          
           const errorMessage =
             response.success === false
               ? response.message || ROADMAP_MESSAGES.LOAD_FAILED
@@ -80,10 +106,14 @@ export default function RoadmapViewPage(): React.ReactElement {
   }
 
   if (error) {
+    // Kiểm tra nếu là lỗi 403 để hiển thị tiêu đề phù hợp
+    const isForbidden = error.toLowerCase().includes('permission') || 
+                       error.toLowerCase().includes('quyền')
+    
     return (
       <div className="roadmap-view-container">
         <Alert
-          message={ROADMAP_MESSAGES.ERROR_TITLE}
+          message={isForbidden ? ROADMAP_MESSAGES.FORBIDDEN_TITLE : ROADMAP_MESSAGES.ERROR_TITLE}
           description={error}
           type="error"
           showIcon
@@ -115,15 +145,34 @@ export default function RoadmapViewPage(): React.ReactElement {
     )
   }
 
+  const roadmapId = id ? parseInt(id, 10) : 0
+
   return (
     <div className="roadmap-view-page">
       <div className="roadmap-view-toolbar">
+        <div className="roadmap-view-toolbar-left">
+          <Button
+            type="text"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate(ROUTES.USER.DASHBOARD)}
+            className="roadmap-view-back-btn"
+          >
+            All Roadmaps
+          </Button>
+        </div>
         <div className="roadmap-view-toolbar-text">
           <h1 className="roadmap-view-toolbar-title">{roadmapName}</h1>
           {roadmapDescription && (
             <p className="roadmap-view-toolbar-description">{roadmapDescription}</p>
           )}
         </div>
+        <Button
+          type="primary"
+          onClick={() => setShowCommunityModal(true)}
+          className="roadmap-view-community-btn"
+        >
+          Community
+        </Button>
       </div>
 
       <div className="roadmap-view-layout">
@@ -132,10 +181,19 @@ export default function RoadmapViewPage(): React.ReactElement {
             <RoadmapFlowView
               nodes={flowModel.nodes}
               edges={flowModel.edges}
+              roadmapId={roadmapId}
             />
           </ReactFlowProvider>
         </section>
       </div>
+
+      {showCommunityModal && (
+        <RoadmapCommunityModal
+          roadmapId={roadmapId}
+          roadmapName={roadmapName}
+          onClose={() => setShowCommunityModal(false)}
+        />
+      )}
     </div>
   )
 }

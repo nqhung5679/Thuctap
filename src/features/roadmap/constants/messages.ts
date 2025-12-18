@@ -6,6 +6,8 @@ export const ROADMAP_MESSAGES = {
   ID_REQUIRED: 'Roadmap ID is required',
   INVALID_ID: 'Invalid roadmap ID',
   LOAD_FAILED: 'Failed to load roadmap',
+  FORBIDDEN_TITLE: 'Không có quyền truy cập',
+  FORBIDDEN_DESCRIPTION: 'Bạn không có quyền xem roadmap này. Vui lòng đăng nhập hoặc liên hệ quản trị viên.',
   NODE_DEFAULT_LABEL: {
     PARENT: 'Name',
     CHILD: 'Sub name',

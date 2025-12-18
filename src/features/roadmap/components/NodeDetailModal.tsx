@@ -18,6 +18,8 @@ interface NodeDetailModalProps {
 
 export function NodeDetailModal({
   node,
+  nodeKey,
+  roadmapId: _roadmapId,
   onClose,
 }: NodeDetailModalProps): React.ReactElement | null {
   // All hooks must be called before any early returns
@@ -99,10 +101,21 @@ export function NodeDetailModal({
   }
 
   return (
-    <div className="node-detail-modal-overlay" onClick={onClose}>
+    <div 
+      className="node-detail-modal-overlay" 
+      onClick={(e) => {
+        // Only close if clicking directly on overlay, not when delete modal is open
+        if (e.target === e.currentTarget && !showDeleteModal) {
+          onClose()
+        }
+      }}
+    >
       <div
         className="node-detail-modal"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          // Don't close modal when clicking inside, but allow clicks to propagate for nested elements
+          e.stopPropagation()
+        }}
       >
         <div className="node-detail-modal-header">
           <div className="node-detail-modal-title-section">
@@ -113,9 +126,25 @@ export function NodeDetailModal({
             )}
             <h2 className="node-detail-modal-title">{nodeData.name || nodeData.label}</h2>
           </div>
-          <button className="node-detail-modal-close" onClick={onClose}>
-            {ROADMAP_MESSAGES.CLOSE_BUTTON}
-          </button>
+          <div className="node-detail-modal-header-actions">
+            {shouldShowViewFullButton && (
+              <button
+                className="node-detail-modal-visit-tag"
+                onClick={() => {
+                  if (targetRoadmapId) {
+                    const url = ROUTES.USER.ROADMAP_VIEW.replace(':id', targetRoadmapId)
+                    window.open(url, '_blank')
+                  }
+                }}
+                title={`Visit to ${displayRoadmapName}`}
+              >
+                {displayRoadmapName}
+              </button>
+            )}
+            <button className="node-detail-modal-close" onClick={onClose}>
+              {ROADMAP_MESSAGES.CLOSE_BUTTON}
+            </button>
+          </div>
         </div>
 
         <div className="node-detail-modal-content">

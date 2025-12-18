@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import {
   ReactFlow,
-  Background,
   Controls,
-  MiniMap,
   useNodesState,
   useEdgesState,
+  useReactFlow,
   type Node,
   type Edge,
 } from '@xyflow/react'
@@ -17,6 +16,7 @@ import type {
 } from '../mappers/roadmapViewFlowMapper'
 import { ViewNode } from './ViewNode'
 import { NodeDetailModal } from './NodeDetailModal'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ROADMAP_CANVAS_HEIGHT,
   ROADMAP_NODE_TYPE_VIEW,
@@ -28,11 +28,33 @@ type RFEdge = Edge<RoadmapFlowEdgeData>
 interface RoadmapFlowViewProps {
   nodes: RFNode[]
   edges: RFEdge[]
+  roadmapName?: string
+  roadmapId: number
+}
+
+// Component con để điều khiển fitView chỉ một lần
+function FitViewOnce({ nodes }: { nodes: RFNode[] }) {
+  const { fitView } = useReactFlow()
+  const hasFitted = useRef(false)
+
+  useEffect(() => {
+    if (nodes.length > 0 && !hasFitted.current) {
+      // Chờ một chút để đảm bảo nodes đã được render
+      const timer = setTimeout(() => {
+        fitView({ padding: 0.1, maxZoom: 1 })
+        hasFitted.current = true
+      }, 100)
+      return () => clearTimeout(timer)
+    }
+  }, [nodes, fitView])
+
+  return null
 }
 
 export function RoadmapFlowView({
   nodes,
   edges,
+  roadmapId,
 }: RoadmapFlowViewProps): React.ReactElement {
   const [internalNodes, setInternalNodes, onNodesChange] =
     useNodesState<RFNode>(nodes)
@@ -56,7 +78,28 @@ export function RoadmapFlowView({
 
   const handleCloseModal = () => {
     setSelectedNode(null)
+    setSelectedNodeKey(undefined)
+
+    const searchParams = new URLSearchParams(location.search)
+    searchParams.delete('node')
+    navigate({ pathname: location.pathname, search: searchParams.toString() })
   }
+
+  const openNodeFromUrl = useCallback(() => {
+    const searchParams = new URLSearchParams(location.search)
+    const nodeId = searchParams.get('node')
+    if (nodeId) {
+      const node = internalNodes.find((n) => n.id === nodeId)
+      if (node) {
+        setSelectedNode(node.data)
+        setSelectedNodeKey(node.id)
+      }
+    }
+  }, [internalNodes, location.search])
+
+  useEffect(() => {
+    openNodeFromUrl()
+  }, [openNodeFromUrl])
 
   const nodeTypes = {
     [ROADMAP_NODE_TYPE_VIEW]: ViewNode,
@@ -72,20 +115,24 @@ export function RoadmapFlowView({
           onEdgesChange={onEdgesChange}
           onNodeClick={handleNodeClick}
           nodeTypes={nodeTypes}
-          fitView
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={true}
           panOnDrag={true}
           zoomOnScroll={true}
           zoomOnPinch={true}
+          panOnScroll={true}
         >
-          <Background />
           <Controls />
-          <MiniMap position="bottom-left" />
+          <FitViewOnce nodes={internalNodes} />
         </ReactFlow>
       </div>
-      <NodeDetailModal node={selectedNode} onClose={handleCloseModal} />
+      <NodeDetailModal 
+        node={selectedNode} 
+        nodeKey={selectedNodeKey} 
+        roadmapId={roadmapId}
+        onClose={handleCloseModal} 
+      />
     </>
   )
 }
