@@ -1,17 +1,14 @@
 import { useState, useEffect } from 'react'
 import {
-  getRoadmapComments,
-  createRoadmapComment,
-} from '../services/mockRoadmapCommentService'
-import {
-  createCommentReply,
+  getComments,
+  createComment,
   updateComment,
   deleteComment,
   isCurrentUserComment,
   formatRelativeTime,
   getCommentAvatarColor,
   type Comment,
-} from '../services/mockCommentService'
+} from '../services/commentService'
 import { ROADMAP_MESSAGES } from '../constants/messages'
 import './NodeDetailModal.css'
 
@@ -49,7 +46,11 @@ export function RoadmapCommunityModal({
 
     setSubmittingComment(true)
     try {
-      const newComment = await createRoadmapComment(roadmapId, newCommentText)
+      const newComment = await createComment({
+        content: newCommentText,
+        targetType: 'ROADMAP',
+        roadmapId,
+      })
       setAllComments((prev) => [newComment, ...prev])
       // Update visible comments - add new comment to top, keep 5 visible
       setComments((prev) => {
@@ -72,7 +73,12 @@ export function RoadmapCommunityModal({
 
     setSubmittingReplies((prev) => ({ ...prev, [commentId]: true }))
     try {
-      const newReply = await createCommentReply(commentId, replyText)
+      const newReply = await createComment({
+        content: replyText,
+        targetType: 'ROADMAP',
+        roadmapId,
+        replyToCommentId: commentId,
+      })
       const updatedComments = allComments.map((comment) =>
         comment.id === commentId
           ? { ...comment, replies: [...comment.replies, newReply] }
@@ -213,10 +219,16 @@ export function RoadmapCommunityModal({
 
   useEffect(() => {
     setLoadingComments(true)
-    getRoadmapComments(roadmapId, roadmapName)
+    getComments({
+      targetType: 'ROADMAP',
+      targetId: roadmapId,
+      sort: 'new',
+      page: 0,
+      size: 200,
+    })
       .then((data) => {
-        setAllComments(data)
-        setComments(data.slice(0, 5)) // Show only first 5 comments
+        setAllComments(data.comments)
+        setComments(data.comments.slice(0, 5)) // Show only first 5 comments
         setVisibleCommentCount(5)
       })
       .catch((error) => {
@@ -265,9 +277,17 @@ export function RoadmapCommunityModal({
                   <div key={comment.id} className="node-detail-modal-comment">
                     <div
                       className="node-detail-modal-comment-avatar"
-                      style={{ backgroundColor: getCommentAvatarColor(comment.userId) }}
+                      style={{
+                        backgroundColor: comment.avatarUrl
+                          ? 'transparent'
+                          : getCommentAvatarColor(comment.userId),
+                        backgroundImage: comment.avatarUrl ? `url(${comment.avatarUrl})` : undefined,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        color: comment.avatarUrl ? 'transparent' : undefined,
+                      }}
                     >
-                      {comment.avatar}
+                      {!comment.avatarUrl ? comment.avatar : ''}
                     </div>
                     <div className="node-detail-modal-comment-content">
                       <div className="node-detail-modal-comment-header">
@@ -275,7 +295,7 @@ export function RoadmapCommunityModal({
                         <span className="node-detail-modal-comment-time">
                           {formatRelativeTime(comment.createdAt)}
                         </span>
-                        {isCurrentUserComment(comment.userId) && (
+                        {isCurrentUserComment(comment) && (
                           <div className="node-detail-modal-comment-menu-container">
                             {editingCommentId === comment.id ? (
                               <div className="node-detail-modal-comment-edit-actions">
@@ -371,9 +391,17 @@ export function RoadmapCommunityModal({
                                   <div key={reply.id} className="node-detail-modal-comment-reply">
                                     <div
                                       className="node-detail-modal-comment-avatar"
-                                      style={{ backgroundColor: getCommentAvatarColor(reply.userId) }}
+                                      style={{
+                                        backgroundColor: reply.avatarUrl
+                                          ? 'transparent'
+                                          : getCommentAvatarColor(reply.userId),
+                                        backgroundImage: reply.avatarUrl ? `url(${reply.avatarUrl})` : undefined,
+                                        backgroundSize: 'cover',
+                                        backgroundPosition: 'center',
+                                        color: reply.avatarUrl ? 'transparent' : undefined,
+                                      }}
                                     >
-                                      {reply.avatar}
+                                      {!reply.avatarUrl ? reply.avatar : ''}
                                     </div>
                                     <div className="node-detail-modal-comment-content">
                                       <div className="node-detail-modal-comment-header">

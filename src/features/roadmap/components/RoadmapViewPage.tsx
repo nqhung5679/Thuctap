@@ -179,6 +179,7 @@ export default function RoadmapViewPage(): React.ReactElement {
             <RoadmapFlowView
               nodes={flowModel.nodes}
               edges={flowModel.edges}
+              roadmapId={roadmapId}
             />
           </ReactFlowProvider>
         </section>

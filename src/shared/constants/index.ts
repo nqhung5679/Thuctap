@@ -35,6 +35,11 @@ export const API_ENDPOINTS = {
   CATEGORY: {
     LIST: '/api/categories',
   },
+  COMMENT: {
+    BASE: '/api/comments',
+    COUNT_ROADMAP: '/api/comments/count/roadmap',
+    COUNT_NODE: '/api/comments/count/node',
+  },
   UPLOAD: {
     UPLOAD: '/api/upload/:bucket',
   },

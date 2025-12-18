@@ -121,11 +121,48 @@
     border-bottom: 1px solid #f0f0f0;
   }
   
-  .profile-avatar {
-    border: 4px solid #fff;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
-    flex-shrink: 0;
-  }
+.profile-avatar-wrapper {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.profile-avatar {
+  border: 4px solid #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  flex-shrink: 0;
+}
+
+.profile-avatar-upload-btn {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #1890ff;
+  color: #ffffff;
+  border: 3px solid #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  z-index: 1;
+}
+
+.profile-avatar-upload-btn:hover:not(:disabled) {
+  background-color: #40a9ff;
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.profile-avatar-upload-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
   
   .profile-avatar-meta .profile-name.ant-typography {
     margin-bottom: 4px;

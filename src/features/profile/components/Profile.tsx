@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, Descriptions, Avatar, Typography, Spin, Alert, Button, Menu } from 'antd'
+import { Card, Descriptions, Avatar, Typography, Spin, Alert, Button, Menu, message } from 'antd'
 import type { MenuProps } from 'antd'
-import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined } from '@ant-design/icons'
+import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined, CameraOutlined } from '@ant-design/icons'
 import { getProfile, type UserProfileResponse } from '@/features/auth/services'
 import { normalizeImageUrl } from '@/shared/utils'
+import { uploadAvatar } from '../services/userService'
 import './Profile.css'
 
 const ChangePassword = lazy(() => import('./ChangePassword'))
@@ -31,6 +32,8 @@ function Profile(): React.ReactElement {
   const [user, setUser] = useState<UserProfileResponse | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [uploading, setUploading] = useState<boolean>(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadProfile = async (signal?: AbortSignal): Promise<void> => {
     setLoading(true)
@@ -68,6 +71,36 @@ function Profile(): React.ReactElement {
     setSearchParams({ tab: key })
   }
 
+  const handleAvatarClick = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    setUploading(true)
+    try {
+      const response = await uploadAvatar(file)
+      // Sau khi upload, reload profile để lấy URL từ backend (nếu có)
+      await loadProfile()
+      if (!response.success) {
+        throw new Error(response.message || 'Upload failed')
+      }
+      message.success('Avatar uploaded successfully!')
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to upload avatar'
+      message.error(errorMessage)
+      console.error('Failed to upload avatar:', err)
+    } finally {
+      setUploading(false)
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
   const renderProfileContent = () => {
     if (loading) {
       return (
@@ -101,7 +134,34 @@ function Profile(): React.ReactElement {
     return (
       <div className="profile-details">
         <div className="profile-avatar-section">
-          <Avatar size={120} icon={<UserOutlined />} src={normalizeImageUrl(user.avatarUrl)} className="profile-avatar" />
+          <div className="profile-avatar-wrapper">
+            <Avatar 
+              size={120} 
+              icon={<UserOutlined />} 
+              src={normalizeImageUrl(user.avatarUrl)} 
+              className="profile-avatar"
+            />
+            <button
+              type="button"
+              className="profile-avatar-upload-btn"
+              onClick={handleAvatarClick}
+              disabled={uploading}
+              title="Upload avatar"
+            >
+              {uploading ? (
+                <Spin size="small" />
+              ) : (
+                <CameraOutlined />
+              )}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+            />
+          </div>
           <div className="profile-avatar-meta">
             <Title level={4} className="profile-name">
               {`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email}
@@ -113,8 +173,10 @@ function Profile(): React.ReactElement {
         <Descriptions
           column={1}
           bordered
-          labelStyle={{ width: '180px', fontWeight: 600 }}
-          contentStyle={{ fontSize: 16 }}
+          styles={{
+            label: { width: '180px', fontWeight: 600 },
+            content: { fontSize: 16 },
+          }}
           className="profile-descriptions"
         >
           <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
@@ -128,7 +190,7 @@ function Profile(): React.ReactElement {
 
   return (
     <div className="profile">
-      <Card className="profile-card" bodyStyle={{ padding: 32 }}>
+      <Card className="profile-card" styles={{ body: { padding: 32 } }}>
         <div className="profile-body">
           <aside className="profile-sidebar">
             <div className="profile-header">

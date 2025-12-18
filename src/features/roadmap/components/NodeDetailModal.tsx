@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
-import { Modal } from 'antd'
-import { MoreOutlined } from '@ant-design/icons'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { Modal, Select } from 'antd'
+import { MoreOutlined, SmileOutlined } from '@ant-design/icons'
+import EmojiPicker, { type EmojiClickData } from 'emoji-picker-react'
 import type { RoadmapFlowNodeData } from '../mappers/roadmapViewFlowMapper'
 import { ROUTES } from '@/shared/constants'
 import { getIconComponent } from '../utils/iconMapper'
@@ -10,29 +10,81 @@ import {
   mapResourceResponseToResource,
   type Resource,
 } from '../services/resourceService'
-import {
-  getNodeComments,
-  createNodeComment,
-  createCommentReply,
-  updateComment,
-  deleteComment,
-  isCurrentUserComment,
-  formatRelativeTime,
-  getCommentAvatarColor,
-  type Comment,
-  type CommentReply,
-} from '../services/mockCommentService'
+// Comment API removed - only UI remains
+// import {
+//   getComments,
+//   createComment,
+//   updateComment,
+//   deleteComment,
+//   isCurrentUserComment,
+//   formatRelativeTime,
+//   getCommentAvatarColor,
+//   type Comment,
+// } from '../services/commentService'
+
+// Simple types for UI only
+interface Comment {
+  id: string
+  content: string
+  userName: string
+  userId: string | number
+  avatar: string
+  avatarUrl?: string
+  createdAt: string
+  updatedAt?: string
+  replies: Comment[]
+  replyToUserName?: string
+}
+
+// Simple utility functions for UI
+const formatRelativeTime = (date: string): string => {
+  const now = new Date()
+  const commentDate = new Date(date)
+  const diffMs = now.getTime() - commentDate.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  const diffHours = Math.floor(diffMs / 3600000)
+  const diffDays = Math.floor(diffMs / 86400000)
+
+  if (diffMins < 1) return 'Vừa xong'
+  if (diffMins < 60) return `${diffMins} phút trước`
+  if (diffHours < 24) return `${diffHours} giờ trước`
+  if (diffDays < 7) return `${diffDays} ngày trước`
+  return commentDate.toLocaleDateString('vi-VN')
+}
+
+const getCommentAvatarColor = (userId: string | number): string => {
+  const colors: string[] = [
+    '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+    '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1'
+  ]
+  const index = typeof userId === 'string' 
+    ? userId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+    : Number(userId)
+  const colorIndex = Math.abs(index) % colors.length
+  const selectedColor = colors[colorIndex]
+  if (selectedColor) {
+    return selectedColor
+  }
+  return colors[0] ?? '#9ca3af'
+}
+
+const isCurrentUserComment = (_comment: Comment): boolean => {
+  // Always return false since we don't have user context
+  return false
+}
 import './NodeDetailModal.css'
 
 interface NodeDetailModalProps {
   node: RoadmapFlowNodeData | null
   nodeKey?: string // Node key from React Flow node id
+  roadmapId?: number
   onClose: () => void
 }
 
 export function NodeDetailModal({
   node,
   nodeKey,
+  roadmapId: _roadmapId,
   onClose,
 }: NodeDetailModalProps): React.ReactElement | null {
   const [comments, setComments] = useState<Comment[]>([])
@@ -40,19 +92,23 @@ export function NodeDetailModal({
   const [loadingComments, setLoadingComments] = useState<boolean>(false)
   const [newCommentText, setNewCommentText] = useState<string>('')
   const [replyTexts, setReplyTexts] = useState<Record<string, string>>({})
-  const [submittingComment, setSubmittingComment] = useState<boolean>(false)
-  const [submittingReplies, setSubmittingReplies] = useState<Record<string, boolean>>({})
-  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
+  // const [submittingComment] = useState<boolean>(false) // API removed
+  const [submittingReplies] = useState<Record<string, boolean>>({})
+  // Luôn mở replies; giữ setter để thiết lập true, không cần đọc state
+  // const [_expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({}) // API removed
   const [showReplyInput, setShowReplyInput] = useState<Record<string, boolean>>({})
-  const [visibleCommentCount, setVisibleCommentCount] = useState<number>(5)
+  const [showReplyToReplyInput, setShowReplyToReplyInput] = useState<Record<string, boolean>>({})
+  const [replyToReplyTexts, setReplyToReplyTexts] = useState<Record<string, string>>({})
+  const [submittingReplyToReplies] = useState<Record<string, boolean>>({})
+  const [showEmojiPicker, setShowEmojiPicker] = useState<Record<string, boolean>>({})
+  const emojiPickerRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  const [visibleCommentCount, setVisibleCommentCount] = useState<number>(10)
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState<string>('')
-  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
   const [showDeleteModal, setShowDeleteModal] = useState<boolean>(false)
-  const [commentToDelete, setCommentToDelete] = useState<Comment | null>(null)
+  const [_commentToDelete, setCommentToDelete] = useState<Comment | null>(null)
   const [showCommentMenu, setShowCommentMenu] = useState<Record<string, boolean>>({})
-  
-  const navigate = useNavigate()
+  const [commentSortType, setCommentSortType] = useState<'new' | 'relevant'>('new')
 
   // Get resources from node data (from API)
   const resources = useMemo<Resource[]>(() => {
@@ -62,56 +118,16 @@ export function NodeDetailModal({
     return node.resources.map(mapResourceResponseToResource)
   }, [node?.resources])
 
-  // Handle submit new comment
-  const handleSubmitComment = async (e: React.FormEvent) => {
+  // Handle submit new comment - disabled (API removed)
+  const handleSubmitComment = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newCommentText.trim() || submittingComment || !nodeKey) return
-
-    setSubmittingComment(true)
-    try {
-      const newComment = await createNodeComment(nodeKey, newCommentText)
-      setAllComments((prev) => [newComment, ...prev])
-      // Update visible comments - add new comment to top, keep 5 visible
-      setComments((prev) => {
-        const updated = [newComment, ...prev]
-        return updated.slice(0, visibleCommentCount)
-      })
-      setNewCommentText('')
-    } catch (error) {
-      console.error('Error creating comment:', error)
-    } finally {
-      setSubmittingComment(false)
-    }
+    // API removed - do nothing
   }
 
-  // Handle submit reply to a comment
-  const handleSubmitReply = async (commentId: string, e: React.FormEvent) => {
+  // Handle submit reply to a comment - disabled (API removed)
+  const handleSubmitReply = (_commentId: string, e: React.FormEvent) => {
     e.preventDefault()
-    const replyText = replyTexts[commentId]
-    if (!replyText?.trim() || submittingReplies[commentId]) return
-
-    setSubmittingReplies((prev) => ({ ...prev, [commentId]: true }))
-    try {
-      const newReply = await createCommentReply(commentId, replyText)
-      const updatedComments = allComments.map((comment) =>
-        comment.id === commentId
-          ? { ...comment, replies: [...comment.replies, newReply] }
-          : comment
-      )
-      setAllComments(updatedComments)
-      setComments(updatedComments.slice(0, visibleCommentCount))
-      setReplyTexts((prev) => {
-        const updated = { ...prev }
-        delete updated[commentId]
-        return updated
-      })
-      // Hide reply input after submitting
-      setShowReplyInput((prev) => ({ ...prev, [commentId]: false }))
-    } catch (error) {
-      console.error('Error creating reply:', error)
-    } finally {
-      setSubmittingReplies((prev) => ({ ...prev, [commentId]: false }))
-    }
+    // API removed - do nothing
   }
 
   const toggleReplyInput = (commentId: string) => {
@@ -122,20 +138,84 @@ export function NodeDetailModal({
     }
   }
 
-  // Handle load more comments
-  const handleLoadMoreComments = () => {
-    const nextCount = visibleCommentCount + 5
-    setVisibleCommentCount(nextCount)
-    setComments(allComments.slice(0, nextCount))
+  // Handle submit reply to a reply - disabled (API removed)
+  const handleSubmitReplyToReply = (_commentId: string, _replyId: string, e: React.FormEvent) => {
+    e.preventDefault()
+    // API removed - do nothing
   }
 
-  // Toggle expand/collapse replies
-  const toggleReplies = (commentId: string) => {
-    setExpandedReplies((prev) => ({
-      ...prev,
-      [commentId]: !prev[commentId],
-    }))
+  const toggleReplyToReplyInput = (replyId: string) => {
+    setShowReplyToReplyInput((prev) => ({ ...prev, [replyId]: !prev[replyId] }))
+    // Clear reply text when closing
+    if (showReplyToReplyInput[replyId]) {
+      setReplyToReplyTexts((prev) => ({ ...prev, [replyId]: '' }))
+    }
   }
+
+  const handleReplyToReplyChange = (replyId: string, value: string) => {
+    setReplyToReplyTexts((prev) => ({ ...prev, [replyId]: value }))
+  }
+
+  // Handle emoji picker
+  const toggleEmojiPicker = (inputId: string) => {
+    setShowEmojiPicker((prev) => ({ ...prev, [inputId]: !prev[inputId] }))
+  }
+
+  const handleEmojiClick = (emojiData: EmojiClickData, inputId: string, inputType: 'new' | 'reply' | 'replyToReply', commentId?: string, replyId?: string) => {
+    const emoji = emojiData.emoji
+    if (inputType === 'new') {
+      setNewCommentText((prev) => prev + emoji)
+    } else if (inputType === 'reply' && commentId) {
+      setReplyTexts((prev) => ({ ...prev, [commentId]: (prev[commentId] || '') + emoji }))
+    } else if (inputType === 'replyToReply' && replyId) {
+      setReplyToReplyTexts((prev) => ({ ...prev, [replyId]: (prev[replyId] || '') + emoji }))
+    }
+    // Close emoji picker after selecting
+    setShowEmojiPicker((prev) => ({ ...prev, [inputId]: false }))
+  }
+
+  // Close emoji picker when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      Object.keys(showEmojiPicker).forEach((inputId) => {
+        if (showEmojiPicker[inputId] && emojiPickerRefs.current[inputId]) {
+          const ref = emojiPickerRefs.current[inputId]
+          if (ref && !ref.contains(event.target as Node)) {
+            setShowEmojiPicker((prev) => ({ ...prev, [inputId]: false }))
+          }
+        }
+      })
+    }
+    if (Object.values(showEmojiPicker).some(Boolean)) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [showEmojiPicker])
+
+  // Handle load more comments
+  const handleLoadMoreComments = () => {
+    const nextCount = visibleCommentCount + 10
+    setVisibleCommentCount(nextCount)
+  }
+
+  // Handle sort type change
+  const handleSortTypeChange = (value: 'new' | 'relevant') => {
+    setCommentSortType(value)
+    setVisibleCommentCount(10) // Reset to first 10 when changing sort
+  }
+
+  // API removed - nodeTargetId no longer needed
+
+  // Luôn mở replies: đặt expanded true cho mọi comment khi load/append
+  // const setRepliesExpanded = (commentIds: string[]) => {
+  //   setExpandedReplies((prev: Record<string, boolean>) => {
+  //     const next = { ...prev }
+  //     commentIds.forEach((id) => {
+  //       next[id] = true
+  //     })
+  //     return next
+  //   })
+  // }
 
   // Handle input change for new comment
   const handleNewCommentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -177,26 +257,10 @@ export function NodeDetailModal({
     setEditingCommentText('')
   }
 
-  // Handle save edited comment
-  const handleSaveEdit = async (commentId: string) => {
-    if (!editingCommentText.trim()) {
-      handleCancelEdit()
-      return
-    }
-
-    try {
-      const updateResult = await updateComment(commentId, editingCommentText)
-      const updatedComments = allComments.map((comment) =>
-        comment.id === commentId
-          ? { ...comment, content: updateResult.content, updatedAt: updateResult.updatedAt }
-          : comment
-      )
-      setAllComments(updatedComments)
-      setComments(updatedComments.slice(0, visibleCommentCount))
-      handleCancelEdit()
-    } catch (error) {
-      console.error('Error updating comment:', error)
-    }
+  // Handle save edited comment - disabled (API removed)
+  const handleSaveEdit = (_commentId: string) => {
+    // API removed - do nothing
+    handleCancelEdit()
   }
 
   // Handle show delete modal
@@ -206,20 +270,11 @@ export function NodeDetailModal({
     setShowCommentMenu((prev) => ({ ...prev, [comment.id]: false }))
   }
 
-  // Handle delete comment (after confirmation)
-  const handleDeleteComment = async () => {
-    if (!commentToDelete) return
-
-    try {
-      await deleteComment(commentToDelete.id)
-      const updatedComments = allComments.filter((comment) => comment.id !== commentToDelete.id)
-      setAllComments(updatedComments)
-      setComments(updatedComments.slice(0, visibleCommentCount))
-      setShowDeleteModal(false)
-      setCommentToDelete(null)
-    } catch (error) {
-      console.error('Error deleting comment:', error)
-    }
+  // Handle delete comment - disabled (API removed)
+  const handleDeleteComment = () => {
+    // API removed - do nothing
+    setShowDeleteModal(false)
+    setCommentToDelete(null)
   }
 
   // Toggle comment menu
@@ -241,27 +296,12 @@ export function NodeDetailModal({
     }
   }, [showCommentMenu])
 
+  // API removed - no longer load comments
+  // Keep empty state for UI
   useEffect(() => {
-    if (node && nodeKey) {
-      // Load comments (still using mock for now)
-      setLoadingComments(true)
-      getNodeComments(nodeKey, node.name || node.label)
-        .then((data) => {
-          setAllComments(data)
-          setComments(data.slice(0, 5)) // Show only first 5 comments
-          setVisibleCommentCount(5)
-        })
-        .catch((error) => {
-          console.error('Error loading comments:', error)
-          setComments([])
-        })
-        .finally(() => {
-          setLoadingComments(false)
-        })
-
-    } else {
-      setComments([])
-    }
+    setAllComments([])
+    setComments([])
+    setLoadingComments(false)
   }, [node, nodeKey])
 
   if (!node) return null
@@ -337,31 +377,31 @@ export function NodeDetailModal({
             )}
             <h2 className="node-detail-modal-title">{node.name || node.label}</h2>
           </div>
-          <button className="node-detail-modal-close" onClick={onClose}>
-            {ROADMAP_MESSAGES.CLOSE_BUTTON}
-          </button>
+          <div className="node-detail-modal-header-actions">
+            {shouldShowViewFullButton && (
+              <button
+                className="node-detail-modal-visit-tag"
+                onClick={() => {
+                  if (targetRoadmapId) {
+                    const url = ROUTES.USER.ROADMAP_VIEW.replace(':id', targetRoadmapId)
+                    window.open(url, '_blank')
+                  }
+                }}
+                title={`Visit to ${displayRoadmapName}`}
+              >
+                {displayRoadmapName}
+              </button>
+            )}
+            <button className="node-detail-modal-close" onClick={onClose}>
+              {ROADMAP_MESSAGES.CLOSE_BUTTON}
+            </button>
+          </div>
         </div>
 
         <div className="node-detail-modal-content">
           {hasDescription && (
             <div className="node-detail-modal-description">
               {node.description}
-            </div>
-          )}
-
-          {shouldShowViewFullButton && (
-            <div className="node-detail-modal-visit-section">
-              <button
-                className="node-detail-modal-visit-btn"
-                onClick={() => {
-                  if (targetRoadmapId) {
-                    navigate(ROUTES.USER.ROADMAP_VIEW.replace(':id', targetRoadmapId))
-                    onClose()
-                  }
-                }}
-              >
-                Visit to {displayRoadmapName}
-              </button>
             </div>
           )}
 
@@ -403,7 +443,19 @@ export function NodeDetailModal({
           )}
 
           <div className="node-detail-modal-section">
-            <h3 className="node-detail-modal-section-title">Community</h3>
+            <div className="node-detail-modal-section-header">
+              <h3 className="node-detail-modal-section-title">Community</h3>
+              <Select
+                value={commentSortType}
+                onChange={handleSortTypeChange}
+                options={[
+                  { label: 'New', value: 'new' },
+                  { label: 'Relevant', value: 'relevant' },
+                ]}
+                className="node-detail-modal-sort-select"
+                size="small"
+              />
+            </div>
             <div className="node-detail-modal-community">
               {loadingComments ? (
                 <div className="node-detail-modal-loading">Đang tải bình luận...</div>
@@ -412,9 +464,17 @@ export function NodeDetailModal({
                   <div key={comment.id} className="node-detail-modal-comment">
                     <div
                       className="node-detail-modal-comment-avatar"
-                      style={{ backgroundColor: getCommentAvatarColor(comment.userId) }}
+                      style={{
+                        backgroundColor: comment.avatarUrl
+                          ? 'transparent'
+                          : getCommentAvatarColor(comment.userId),
+                        backgroundImage: comment.avatarUrl ? `url(${comment.avatarUrl})` : undefined,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        color: comment.avatarUrl ? 'transparent' : undefined,
+                      }}
                     >
-                      {comment.avatar}
+                      {!comment.avatarUrl ? comment.avatar : ''}
                     </div>
                     <div className="node-detail-modal-comment-content">
                       <div className="node-detail-modal-comment-header">
@@ -422,7 +482,7 @@ export function NodeDetailModal({
                         <span className="node-detail-modal-comment-time">
                           {formatRelativeTime(comment.createdAt)}
                         </span>
-                        {isCurrentUserComment(comment.userId) && (
+                        {isCurrentUserComment(comment) && (
                           <div className="node-detail-modal-comment-menu-container">
                             {editingCommentId === comment.id ? (
                               <div className="node-detail-modal-comment-edit-actions">
@@ -502,50 +562,123 @@ export function NodeDetailModal({
                         <div className="node-detail-modal-comment-text">{comment.content}</div>
                       )}
                       {comment.replies.length > 0 && (
-                        <>
-                          {!expandedReplies[comment.id] ? (
-                            <button
-                              type="button"
-                              className="node-detail-modal-view-replies-btn"
-                              onClick={() => toggleReplies(comment.id)}
-                            >
-                              Xem {comment.replies.length} phản hồi
-                            </button>
-                          ) : (
-                            <>
-                              <div className="node-detail-modal-comment-replies">
-                                {comment.replies.map((reply) => (
-                                  <div key={reply.id} className="node-detail-modal-comment-reply">
-                                    <div
-                                      className="node-detail-modal-comment-avatar"
-                                      style={{ backgroundColor: getCommentAvatarColor(reply.userId) }}
-                                    >
-                                      {reply.avatar}
-                                    </div>
-                                    <div className="node-detail-modal-comment-content">
-                                      <div className="node-detail-modal-comment-header">
-                                        <span className="node-detail-modal-comment-author">
-                                          {reply.userName}
-                                        </span>
-                                        <span className="node-detail-modal-comment-time">
-                                          {formatRelativeTime(reply.createdAt)}
-                                        </span>
-                                      </div>
-                                      <div className="node-detail-modal-comment-text">{reply.content}</div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                              <button
-                                type="button"
-                                className="node-detail-modal-view-replies-btn"
-                                onClick={() => toggleReplies(comment.id)}
+                        <div className="node-detail-modal-comment-replies">
+                          {comment.replies.map((reply) => (
+                            <div key={reply.id} className="node-detail-modal-comment-reply">
+                              <div
+                                className="node-detail-modal-comment-avatar"
+                                style={{
+                                  backgroundColor: reply.avatarUrl
+                                    ? 'transparent'
+                                    : getCommentAvatarColor(reply.userId),
+                                  backgroundImage: reply.avatarUrl ? `url(${reply.avatarUrl})` : undefined,
+                                  backgroundSize: 'cover',
+                                  backgroundPosition: 'center',
+                                  color: reply.avatarUrl ? 'transparent' : undefined,
+                                }}
                               >
-                                Ẩn phản hồi
-                              </button>
-                            </>
-                          )}
-                        </>
+                                {!reply.avatarUrl ? reply.avatar : ''}
+                              </div>
+                              <div className="node-detail-modal-comment-content">
+                                <div className="node-detail-modal-comment-header">
+                                  <span className="node-detail-modal-comment-author">
+                                    {reply.userName}
+                                  </span>
+                                  <span className="node-detail-modal-comment-time">
+                                    {formatRelativeTime(reply.createdAt)}
+                                  </span>
+                                </div>
+                                <div className="node-detail-modal-comment-text">
+                                  {reply.replyToUserName ? (
+                                    <>
+                                      <span className="node-detail-modal-reply-mention">@{reply.replyToUserName}</span> {reply.content}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="node-detail-modal-reply-mention">@{comment.userName}</span> {reply.content}
+                                    </>
+                                  )}
+                                </div>
+                                <div className="node-detail-modal-comment-actions-row">
+                                  {!showReplyToReplyInput[reply.id] ? (
+                                    <button
+                                      type="button"
+                                      className="node-detail-modal-reply-btn"
+                                      onClick={() => toggleReplyToReplyInput(reply.id)}
+                                    >
+                                      Trả lời
+                                    </button>
+                                  ) : (
+                                    <form
+                                      onSubmit={(e) => handleSubmitReplyToReply(comment.id, reply.id, e)}
+                                      style={{ marginTop: '8px', width: '100%' }}
+                                    >
+                                      <div className="node-detail-modal-comment-input-wrapper">
+                                        <input
+                                          type="text"
+                                          className="node-detail-modal-comment-input"
+                                          placeholder={`Trả lời @${reply.userName}... (API đã bị vô hiệu hóa)`}
+                                          value={replyToReplyTexts[reply.id] || ''}
+                                          onChange={(e) => handleReplyToReplyChange(reply.id, e.target.value)}
+                                          onKeyPress={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault()
+                                              handleSubmitReplyToReply(comment.id, reply.id, e as any)
+                                            } else if (e.key === 'Escape') {
+                                              toggleReplyToReplyInput(reply.id)
+                                            }
+                                          }}
+                                          autoFocus
+                                          disabled={true}
+                                        />
+                                        <button
+                                          type="button"
+                                          className="node-detail-modal-emoji-btn"
+                                          onClick={() => toggleEmojiPicker(`replyToReply-${reply.id}`)}
+                                          disabled={submittingReplyToReplies[reply.id]}
+                                        >
+                                          <SmileOutlined />
+                                        </button>
+                                        {showEmojiPicker[`replyToReply-${reply.id}`] && (
+                                          <div
+                                            ref={(el) => {
+                                              emojiPickerRefs.current[`replyToReply-${reply.id}`] = el
+                                            }}
+                                            className="node-detail-modal-emoji-picker"
+                                          >
+                                            <EmojiPicker
+                                              onEmojiClick={(emojiData) =>
+                                                handleEmojiClick(emojiData, `replyToReply-${reply.id}`, 'replyToReply', comment.id, reply.id)
+                                              }
+                                              width={350}
+                                              height={400}
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="node-detail-modal-reply-actions">
+                                        <button
+                                          type="submit"
+                                          className="node-detail-modal-reply-submit-btn"
+                                          disabled={submittingReplyToReplies[reply.id] || !replyToReplyTexts[reply.id]?.trim()}
+                                        >
+                                          {submittingReplyToReplies[reply.id] ? 'Đang gửi...' : 'Gửi'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="node-detail-modal-reply-cancel-btn"
+                                          onClick={() => toggleReplyToReplyInput(reply.id)}
+                                        >
+                                          Hủy
+                                        </button>
+                                      </div>
+                                    </form>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       )}
                       <div className="node-detail-modal-comment-actions-row">
                         {!showReplyInput[comment.id] ? (
@@ -561,16 +694,42 @@ export function NodeDetailModal({
                             onSubmit={(e) => handleSubmitReply(comment.id, e)}
                             style={{ marginTop: '8px', width: '100%' }}
                           >
-                            <input
-                              type="text"
-                              className="node-detail-modal-comment-input"
-                              placeholder="Viết phản hồi..."
-                              value={replyTexts[comment.id] || ''}
-                              onChange={(e) => handleReplyChange(comment.id, e.target.value)}
-                              onKeyPress={(e) => handleKeyPress(e, comment.id)}
-                              autoFocus
-                              disabled={submittingReplies[comment.id]}
-                            />
+                            <div className="node-detail-modal-comment-input-wrapper">
+                              <input
+                                type="text"
+                                className="node-detail-modal-comment-input"
+                                placeholder="Viết phản hồi... (API đã bị vô hiệu hóa)"
+                                value={replyTexts[comment.id] || ''}
+                                onChange={(e) => handleReplyChange(comment.id, e.target.value)}
+                                onKeyPress={(e) => handleKeyPress(e, comment.id)}
+                                autoFocus
+                                disabled={true}
+                              />
+                              <button
+                                type="button"
+                                className="node-detail-modal-emoji-btn"
+                                onClick={() => toggleEmojiPicker(`reply-${comment.id}`)}
+                                disabled={submittingReplies[comment.id]}
+                              >
+                                <SmileOutlined />
+                              </button>
+                      {showEmojiPicker[`reply-${comment.id}`] && (
+                        <div
+                          ref={(el) => {
+                            emojiPickerRefs.current[`reply-${comment.id}`] = el
+                          }}
+                          className="node-detail-modal-emoji-picker"
+                        >
+                                  <EmojiPicker
+                                    onEmojiClick={(emojiData) =>
+                                      handleEmojiClick(emojiData, `reply-${comment.id}`, 'reply', comment.id)
+                                    }
+                                    width={350}
+                                    height={400}
+                                  />
+                                </div>
+                              )}
+                            </div>
                             <div className="node-detail-modal-reply-actions">
                               <button
                                 type="submit"
@@ -607,21 +766,47 @@ export function NodeDetailModal({
                   Xem thêm bình luận
                 </button>
               )}
-              <form onSubmit={handleSubmitComment}>
+              <form onSubmit={handleSubmitComment} style={{ opacity: 0.6 }}>
                 <div className="node-detail-modal-comment">
                   <div className="node-detail-modal-comment-avatar" style={{ backgroundColor: '#9ca3af' }}>
                     +
                   </div>
                   <div className="node-detail-modal-comment-content">
-                    <input
-                      type="text"
-                      className="node-detail-modal-comment-input"
-                      placeholder="Viết bình luận..."
-                      value={newCommentText}
-                      onChange={handleNewCommentChange}
-                      onKeyPress={handleKeyPress}
-                      disabled={submittingComment}
-                    />
+                    <div className="node-detail-modal-comment-input-wrapper">
+                      <input
+                        type="text"
+                        className="node-detail-modal-comment-input"
+                        placeholder="Viết bình luận... (API đã bị vô hiệu hóa)"
+                        value={newCommentText}
+                        onChange={handleNewCommentChange}
+                        onKeyPress={handleKeyPress}
+                        disabled={true}
+                      />
+                      <button
+                        type="button"
+                        className="node-detail-modal-emoji-btn"
+                        onClick={() => toggleEmojiPicker('new-comment')}
+                        disabled={true}
+                      >
+                        <SmileOutlined />
+                      </button>
+                      {showEmojiPicker['new-comment'] && (
+                        <div
+                          ref={(el) => {
+                            emojiPickerRefs.current['new-comment'] = el
+                          }}
+                          className="node-detail-modal-emoji-picker"
+                        >
+                          <EmojiPicker
+                            onEmojiClick={(emojiData) =>
+                              handleEmojiClick(emojiData, 'new-comment', 'new')
+                            }
+                            width={350}
+                            height={400}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </form>

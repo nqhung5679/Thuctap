@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
+import { MessageOutlined, FileOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import type {
   RoadmapFlowNodeData,
 } from '../mappers/roadmapViewFlowMapper'
@@ -52,6 +53,11 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
   const iconName = data.rawDataJson?.icon as string | undefined
   const IconComponent = getIconComponent(iconName)
   const hasIcon = Boolean(IconComponent)
+
+  // Check if node has resources, comments, or assessment
+  const hasResources = Boolean(data.resources && data.resources.length > 0)
+  const hasComments = true // Assume comments are always available (can be enhanced later)
+  const hasAssessment = true // Assume assessment is always available (can be enhanced later)
   
   // Build border style string
   const borderStyleString = borderWidth > 0 
@@ -146,6 +152,27 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
               : ROADMAP_MESSAGES.NODE_DEFAULT_LABEL.CHILD)}
         </div>
       </div>
+      
+      {/* Resource indicators in top-right corner */}
+      {(hasResources || hasComments || hasAssessment) && (
+        <div className="view-node-resource-indicators">
+          {hasComments && (
+            <div className="view-node-resource-icon" title="Comments">
+              <MessageOutlined />
+            </div>
+          )}
+          {hasResources && (
+            <div className="view-node-resource-icon" title="Resources">
+              <FileOutlined />
+            </div>
+          )}
+          {hasAssessment && (
+            <div className="view-node-resource-icon" title="Assessment">
+              <CheckCircleOutlined />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 })
