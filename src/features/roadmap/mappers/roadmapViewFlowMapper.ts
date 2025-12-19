@@ -3,8 +3,6 @@ import type {
   RoadmapViewApiData,
   RoadmapViewApiNode,
   RoadmapViewApiEdge,
-  ResourceResponse,
-  RoadmapLink,
 } from '../types'
 import {
   ROADMAP_EDGE_COLOR,

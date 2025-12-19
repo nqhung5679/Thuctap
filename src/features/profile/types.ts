@@ -10,8 +10,8 @@ export interface ChangePasswordData {
 }
 
 export interface UpdateProfileData {
-  firstName: string
-  lastName: string
-  email: string
+  firstName?: string
+  lastName?: string
+  bio?: string
 }
 

@@ -1,6 +1,10 @@
 import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem } from '@/shared/utils'
 import { joinURL } from '@/shared/utils/http'
+import { put } from '@/services/api'
+import { unwrapApiResponse, type ApiResponse } from '@/shared/utils/http'
+import type { UpdateProfileData } from '../types'
+import type { UserProfileResponse } from '@/features/auth/services'
 
 export interface UploadAvatarResponse {
   success: boolean
@@ -52,6 +56,14 @@ export const uploadAvatar = async (file: File): Promise<UploadAvatarResponse> =>
     message: 'Avatar uploaded successfully',
     avatarUrl: blobUrl,
   }
+}
+
+export const updateProfile = async (data: UpdateProfileData): Promise<UserProfileResponse> => {
+  const response = await put<ApiResponse<UserProfileResponse>>(
+    API_ENDPOINTS.AUTH.PROFILE,
+    data
+  )
+  return unwrapApiResponse(response)
 }
 
 

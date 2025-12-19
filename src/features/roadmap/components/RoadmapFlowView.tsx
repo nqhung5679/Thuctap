@@ -56,6 +56,8 @@ export function RoadmapFlowView({
   edges,
   roadmapId,
 }: RoadmapFlowViewProps): React.ReactElement {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [internalNodes, setInternalNodes, onNodesChange] =
     useNodesState<RFNode>(nodes)
 
@@ -63,6 +65,7 @@ export function RoadmapFlowView({
     useEdgesState<RFEdge>(edges)
 
   const [selectedNode, setSelectedNode] = useState<RFNode | null>(null)
+  const [selectedNodeKey, setSelectedNodeKey] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     setInternalNodes(nodes)
@@ -91,7 +94,7 @@ export function RoadmapFlowView({
     if (nodeId) {
       const node = internalNodes.find((n) => n.id === nodeId)
       if (node) {
-        setSelectedNode(node.data)
+        setSelectedNode(node)
         setSelectedNodeKey(node.id)
       }
     }
@@ -129,8 +132,6 @@ export function RoadmapFlowView({
       </div>
       <NodeDetailModal 
         node={selectedNode} 
-        nodeKey={selectedNodeKey} 
-        roadmapId={roadmapId}
         onClose={handleCloseModal} 
       />
     </>

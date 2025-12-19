@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, lazy, Suspense, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, Descriptions, Avatar, Typography, Spin, Alert, Button, Menu, message } from 'antd'
+import { Card, Avatar, Typography, Spin, Alert, Button, Menu, message, Form, Input } from 'antd'
 import type { MenuProps } from 'antd'
-import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined, CameraOutlined } from '@ant-design/icons'
+import { UserOutlined, LockOutlined, ReloadOutlined, IdcardOutlined, CameraOutlined, MailOutlined, LockFilled } from '@ant-design/icons'
 import { getProfile, type UserProfileResponse } from '@/features/auth/services'
 import { normalizeImageUrl } from '@/shared/utils'
-import { uploadAvatar } from '../services/userService'
+import { uploadAvatar, updateProfile } from '../services/userService'
+import type { UpdateProfileData } from '../types'
 import './Profile.css'
 
 const ChangePassword = lazy(() => import('./ChangePassword'))
@@ -33,7 +34,9 @@ function Profile(): React.ReactElement {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploading] = useState<boolean>(false)
+  const [saving, setSaving] = useState<boolean>(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [form] = Form.useForm<UpdateProfileData>()
 
   const loadProfile = async (signal?: AbortSignal): Promise<void> => {
     setLoading(true)
@@ -101,6 +104,32 @@ function Profile(): React.ReactElement {
     }
   }
 
+  const handleSaveProfile = async (values: UpdateProfileData) => {
+    setSaving(true)
+    try {
+      const updatedProfile = await updateProfile(values)
+      setUser(updatedProfile)
+      message.success('Profile updated successfully!')
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to update profile'
+      message.error(errorMessage)
+      console.error('Failed to update profile:', err)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Update form values when user data loads
+  useEffect(() => {
+    if (user) {
+      form.setFieldsValue({
+        firstName: user.firstName || '',
+        lastName: user.lastName || '',
+        bio: user.bio || '',
+      })
+    }
+  }, [user, form])
+
   const renderProfileContent = () => {
     if (loading) {
       return (
@@ -136,7 +165,7 @@ function Profile(): React.ReactElement {
         <div className="profile-avatar-section">
           <div className="profile-avatar-wrapper">
             <Avatar 
-              size={120} 
+              size={100} 
               icon={<UserOutlined />} 
               src={normalizeImageUrl(user.avatarUrl)} 
               className="profile-avatar"
@@ -158,7 +187,8 @@ function Profile(): React.ReactElement {
               ref={fileInputRef}
               type="file"
               accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
-              style={{ display: 'none' }}
+              className="profile-avatar-input"
+              aria-label="Upload avatar image"
               onChange={handleFileChange}
             />
           </div>
@@ -166,24 +196,91 @@ function Profile(): React.ReactElement {
             <Title level={4} className="profile-name">
               {`${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email}
             </Title>
-            <Text type="secondary">Manage how your basic information shows up</Text>
+            <Text type="secondary" className="profile-subtitle">
+              Manage how your basic information shows up
+            </Text>
           </div>
         </div>
 
-        <Descriptions
-          column={1}
-          bordered
-          styles={{
-            label: { width: '180px', fontWeight: 600 },
-            content: { fontSize: 16 },
-          }}
-          className="profile-descriptions"
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSaveProfile}
+          size="large"
+          className="profile-form"
         >
-          <Descriptions.Item label="Email">{user.email}</Descriptions.Item>
-          <Descriptions.Item label="First Name">{user.firstName || '-'}</Descriptions.Item>
-          <Descriptions.Item label="Last Name">{user.lastName || '-'}</Descriptions.Item>
-          <Descriptions.Item label="Bio">{user.bio || '-'}</Descriptions.Item>
-        </Descriptions>
+          <Form.Item
+            label="Email"
+            className="profile-form-item"
+          >
+            <Input
+              size="large"
+              prefix={<MailOutlined />}
+              suffix={<LockFilled style={{ color: '#bfbfbf' }} />}
+              value={user.email}
+              disabled
+              className="profile-input-disabled"
+            />
+            <Text type="secondary" className="profile-input-hint">
+              Email cannot be changed. Please contact admin if you need to update it.
+            </Text>
+          </Form.Item>
+
+          <div className="profile-form-row">
+            <Form.Item
+              label="First Name"
+              name="firstName"
+              className="profile-form-item"
+            >
+              <Input
+                size="large"
+                prefix={<UserOutlined />}
+                placeholder="Enter your first name"
+                className="profile-input"
+              />
+            </Form.Item>
+
+            <Form.Item
+              label="Last Name"
+              name="lastName"
+              className="profile-form-item"
+            >
+              <Input
+                size="large"
+                prefix={<UserOutlined />}
+                placeholder="Enter your last name"
+                className="profile-input"
+              />
+            </Form.Item>
+          </div>
+
+          <Form.Item
+            label="Bio"
+            name="bio"
+            className="profile-form-item"
+          >
+            <Input.TextArea
+              size="large"
+              rows={4}
+              placeholder="Tell us about yourself..."
+              className="profile-textarea"
+              showCount
+              maxLength={500}
+            />
+          </Form.Item>
+
+          <Form.Item className="profile-form-actions">
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={saving}
+              size="large"
+              className="profile-save-btn"
+            >
+              Save Changes
+            </Button>
+          </Form.Item>
+        </Form>
       </div>
     )
   }
