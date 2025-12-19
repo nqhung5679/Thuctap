@@ -172,16 +172,26 @@ export async function getRoadmapView(
     if (status === 404) {
       return {
         success: false,
-        data: null,
         message: 'Roadmap builder data not found',
+        errors: [{
+          status: 404,
+          code: 'NOT_FOUND',
+          message: 'Roadmap builder data not found',
+        }],
+        meta: null,
       } as RoadmapViewApiResponse
     }
     
     if (status === 403) {
       return {
         success: false,
-        data: null,
         message: 'Forbidden: You do not have permission to access this roadmap',
+        errors: [{
+          status: 403,
+          code: 'FORBIDDEN',
+          message: 'Forbidden: You do not have permission to access this roadmap',
+        }],
+        meta: null,
       } as RoadmapViewApiResponse
     }
     
