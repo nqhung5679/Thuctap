@@ -1,0 +1,593 @@
+import { useState, useEffect } from 'react'
+import { getRoadmapComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
+import './RoadmapCommunityModal.css'
+
+interface RoadmapCommunityModalProps {
+  roadmapId: number
+  onClose: () => void
+}
+
+export function RoadmapCommunityModal({
+  roadmapId,
+  onClose,
+}: RoadmapCommunityModalProps) {
+  const [comments, setComments] = useState<Array<Comment & { nodeKey?: string; nodeName?: string }>>([])
+  const [loadingComments, setLoadingComments] = useState(false)
+  const [newCommentText, setNewCommentText] = useState('')
+  const [replyTexts, setReplyTexts] = useState<Record<number, string>>({})
+  const [submitting, setSubmitting] = useState(false)
+  const [editingComments, setEditingComments] = useState<Record<number, string>>({})
+  const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
+  const [showReplyInputs, setShowReplyInputs] = useState<Record<number, boolean>>({})
+  const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
+
+  // Load comments when modal opens
+  useEffect(() => {
+    const loadComments = async () => {
+      setLoadingComments(true)
+      try {
+        const loadedComments = await getRoadmapComments(roadmapId)
+        setComments(loadedComments)
+      } catch (error) {
+        console.error('Error loading roadmap comments:', error)
+        setComments([])
+      } finally {
+        setLoadingComments(false)
+      }
+    }
+
+    loadComments()
+  }, [roadmapId])
+
+  // Close menus when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('.roadmap-community-modal-comment-menu-container') && 
+          !target.closest('.roadmap-community-modal-comment-menu')) {
+        setShowCommentMenus({})
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  // Handle submit new comment
+  const handleSubmitComment = async () => {
+    if (!newCommentText.trim() || submitting) return
+
+    setSubmitting(true)
+    try {
+      // For roadmap-level comments, nodeKey is null
+      const newComment = await createComment(null, roadmapId, newCommentText)
+      setNewCommentText('')
+      
+      // Optimistic update - add new comment immediately
+      setComments(prevComments => {
+        // Check if comment already exists (avoid duplicates)
+        const exists = prevComments.some(c => c.id === newComment.id)
+        if (exists) {
+          return prevComments
+        }
+        // Add new comment at the beginning
+        return [newComment as any, ...prevComments]
+      })
+      
+      // Also reload comments from server
+      try {
+        await new Promise(resolve => setTimeout(resolve, 500))
+        const updatedComments = await getRoadmapComments(roadmapId)
+        setComments(updatedComments)
+      } catch (reloadError) {
+        console.warn('Failed to reload comments, keeping optimistic update:', reloadError)
+      }
+    } catch (error) {
+      console.error('Error creating comment:', error)
+      // Try to reload comments to get current state
+      try {
+        const updatedComments = await getRoadmapComments(roadmapId)
+        setComments(updatedComments)
+      } catch (reloadError) {
+        console.error('Failed to reload comments after create error:', reloadError)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Handle submit reply
+  const handleSubmitReply = async (parentId: number) => {
+    const replyText = replyTexts[parentId]
+    if (!replyText?.trim() || submitting) return
+
+    setSubmitting(true)
+    try {
+      const parentComment = findCommentById(parentId, comments)
+      // Use nodeKey from parent comment, or null for roadmap-level
+      const nodeKey = parentComment?.nodeKey || null
+      await createComment(nodeKey, roadmapId, replyText, parentId)
+      setReplyTexts(prev => ({ ...prev, [parentId]: '' }))
+      setShowReplyInputs(prev => ({ ...prev, [parentId]: false }))
+      
+      // Reload comments
+      const updatedComments = await getRoadmapComments(roadmapId)
+      setComments(updatedComments)
+    } catch (error) {
+      console.error('Error creating reply:', error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Find comment by ID
+  const findCommentById = (id: number, commentsList: Array<Comment & { nodeKey?: string; nodeName?: string }>): (Comment & { nodeKey?: string; nodeName?: string }) | null => {
+    for (const comment of commentsList) {
+      if (comment.id === id) return comment
+      if (comment.replies) {
+        const found = findCommentById(id, comment.replies as Array<Comment & { nodeKey?: string; nodeName?: string }>)
+        if (found) return found
+      }
+    }
+    return null
+  }
+
+  // Find root comment
+  const findRootComment = (commentId: number, allComments: Array<Comment & { nodeKey?: string; nodeName?: string }>): (Comment & { nodeKey?: string; nodeName?: string }) | null => {
+    const flattenComments = (comments: Array<Comment & { nodeKey?: string; nodeName?: string }>): Array<Comment & { nodeKey?: string; nodeName?: string }> => {
+      const result: Array<Comment & { nodeKey?: string; nodeName?: string }> = []
+      const traverse = (items: Array<Comment & { nodeKey?: string; nodeName?: string }>) => {
+        for (const item of items) {
+          result.push(item)
+          if (item.replies) {
+            traverse(item.replies as Array<Comment & { nodeKey?: string; nodeName?: string }>)
+          }
+        }
+      }
+      traverse(comments)
+      return result
+    }
+
+    const allFlatComments = flattenComments(allComments)
+    const targetComment = allFlatComments.find(c => c.id === commentId)
+    if (!targetComment) return null
+
+    if (!targetComment.parentId) {
+      return targetComment
+    }
+
+    let current = targetComment
+    while (current.parentId) {
+      const parent = allFlatComments.find(c => c.id === current.parentId)
+      if (!parent) break
+      if (!parent.parentId) {
+        return parent
+      }
+      current = parent
+    }
+
+    return current
+  }
+
+  // Handle reply button click
+  const handleReplyClick = (commentId: number, _authorName: string) => {
+    setShowReplyInputs(prev => ({
+      ...prev,
+      [commentId]: !prev[commentId]
+    }))
+    if (!showReplyInputs[commentId]) {
+      const rootComment = findRootComment(commentId, comments)
+      const rootAuthorName = rootComment?.author || ''
+      const mentionText = rootAuthorName ? `@${rootAuthorName} ` : ''
+      setReplyTexts(prev => ({ ...prev, [commentId]: mentionText }))
+    }
+  }
+
+  // Handle input change for reply
+  const handleReplyInputChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    commentId: number,
+    authorName: string
+  ) => {
+    if (!authorName) {
+      setReplyTexts(prev => ({ ...prev, [commentId]: e.target.value }))
+      return
+    }
+
+    const input = e.target
+    const value = e.target.value
+    const cursorPosition = input.selectionStart || 0
+    const mentionPattern = `@${authorName}`
+    const mentionWithSpace = `${mentionPattern} `
+    
+    if (!value.startsWith(mentionPattern)) {
+      const cleanedValue = value.replace(/^@[^\s@]+(?:\s+[^\s@]+)*\s*/, '')
+      setReplyTexts(prev => ({ ...prev, [commentId]: mentionWithSpace + cleanedValue }))
+      setTimeout(() => {
+        const newPosition = Math.min(mentionWithSpace.length + cleanedValue.length, mentionWithSpace.length)
+        input.setSelectionRange(newPosition, newPosition)
+      }, 0)
+      return
+    }
+
+    if (cursorPosition > 0 && cursorPosition < mentionWithSpace.length) {
+      const textAfterMention = value.substring(mentionWithSpace.length)
+      setReplyTexts(prev => ({ ...prev, [commentId]: mentionWithSpace + textAfterMention }))
+      setTimeout(() => {
+        input.setSelectionRange(mentionWithSpace.length, mentionWithSpace.length)
+      }, 0)
+    } else {
+      setReplyTexts(prev => ({ ...prev, [commentId]: value }))
+    }
+  }
+
+  // Handle backspace in reply input
+  const handleReplyInputKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    commentId: number,
+    authorName: string
+  ) => {
+    if (!authorName) return
+
+    const input = e.currentTarget
+    const currentValue = replyTexts[commentId] || ''
+    const cursorPosition = input.selectionStart || 0
+    const mentionPattern = `@${authorName}`
+    const mentionWithSpace = `${mentionPattern} `
+
+    if (e.key === 'Backspace' && cursorPosition > 0) {
+      if (cursorPosition <= mentionWithSpace.length) {
+        e.preventDefault()
+        const textAfter = currentValue.substring(mentionWithSpace.length)
+        setReplyTexts(prev => ({ ...prev, [commentId]: textAfter }))
+        setTimeout(() => {
+          input.setSelectionRange(0, 0)
+        }, 0)
+      }
+    }
+  }
+
+  // Handle edit comment
+  const handleEditComment = (commentId: number, currentContent: string) => {
+    setEditingComments(prev => ({ ...prev, [commentId]: currentContent }))
+    setShowCommentMenus(prev => ({ ...prev, [commentId]: false }))
+  }
+
+  // Handle save edited comment
+  const handleSaveEdit = async (commentId: number) => {
+    const editedText = editingComments[commentId]
+    if (!editedText?.trim() || submitting) return
+
+    setSubmitting(true)
+    try {
+      const comment = findCommentById(commentId, comments)
+      // Use nodeKey from comment, or null for roadmap-level
+      const nodeKey = comment?.nodeKey || null
+      await updateComment(nodeKey, roadmapId, commentId, editedText)
+      setEditingComments(prev => {
+        const newState = { ...prev }
+        delete newState[commentId]
+        return newState
+      })
+      
+      const updatedComments = await getRoadmapComments(roadmapId)
+      setComments(updatedComments)
+    } catch (error) {
+      console.error('Error updating comment:', error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Handle cancel edit
+  const handleCancelEdit = (commentId: number) => {
+    setEditingComments(prev => {
+      const newState = { ...prev }
+      delete newState[commentId]
+      return newState
+    })
+  }
+
+  // Handle delete comment
+  const handleDeleteComment = (commentId: number) => {
+    setDeleteConfirmCommentId(commentId)
+    setShowCommentMenus(prev => ({ ...prev, [commentId]: false }))
+  }
+
+  // Confirm delete comment
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmCommentId || submitting) return
+
+    setSubmitting(true)
+    try {
+      const comment = findCommentById(deleteConfirmCommentId, comments)
+      // Use nodeKey from comment, or null for roadmap-level
+      const nodeKey = comment?.nodeKey || null
+      await deleteComment(nodeKey, roadmapId, deleteConfirmCommentId)
+      setDeleteConfirmCommentId(null)
+      
+      const updatedComments = await getRoadmapComments(roadmapId)
+      setComments(updatedComments)
+    } catch (error) {
+      console.error('Error deleting comment:', error)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Cancel delete
+  const handleCancelDelete = () => {
+    setDeleteConfirmCommentId(null)
+  }
+
+  // Render comment text with highlighted mentions
+  const renderCommentText = (text: string) => {
+    const mentionRegex = /@(\d+|[a-zA-ZÀ-ỹ][a-zA-ZÀ-ỹ\s]*?)(?=\s|$)/g
+    const parts: React.ReactNode[] = []
+    let lastIndex = 0
+    let match
+
+    while ((match = mentionRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(text.substring(lastIndex, match.index))
+      }
+      
+      parts.push(
+        <span key={match.index} className="roadmap-community-modal-comment-mention">
+          {match[0]}
+        </span>
+      )
+      
+      lastIndex = mentionRegex.lastIndex
+    }
+    
+    if (lastIndex < text.length) {
+      parts.push(text.substring(lastIndex))
+    }
+    
+    return parts.length > 0 ? parts : text
+  }
+
+  // Flatten all nested replies to same level
+  const flattenReplies = (replies: Comment[]): Comment[] => {
+    const result: Comment[] = []
+    const traverse = (items: Comment[]) => {
+      for (const item of items) {
+        // Add the reply itself
+        const flattenedItem = { ...item, replies: [] }
+        result.push(flattenedItem)
+        // Recursively flatten nested replies
+        if (item.replies && item.replies.length > 0) {
+          traverse(item.replies)
+        }
+      }
+    }
+    traverse(replies)
+    return result
+  }
+
+  // Render a single comment or reply item
+  const renderCommentItem = (commentItem: Comment & { nodeKey?: string; nodeName?: string }, isReply = false) => {
+    const isEditing = editingComments[commentItem.id] !== undefined
+    const isOwner = isCurrentUserComment(commentItem)
+
+    return (
+      <div key={commentItem.id} className={isReply ? "roadmap-community-modal-comment-reply" : "roadmap-community-modal-comment"}>
+        <div
+          className="roadmap-community-modal-comment-avatar"
+          style={{ backgroundColor: commentItem.avatarColor }}
+        >
+          {commentItem.authorInitials}
+        </div>
+        <div className="roadmap-community-modal-comment-content">
+          <div className="roadmap-community-modal-comment-header">
+            <span className="roadmap-community-modal-comment-author">{commentItem.author}</span>
+            {commentItem.nodeName && (
+              <span className="roadmap-community-modal-comment-node-name">({commentItem.nodeName})</span>
+            )}
+            <span className="roadmap-community-modal-comment-time">{commentItem.timeAgo}</span>
+            
+            {isOwner && (
+              <div className="roadmap-community-modal-comment-menu-container">
+                <button 
+                  className="roadmap-community-modal-comment-menu-btn" 
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowCommentMenus(prev => ({ ...prev, [commentItem.id]: !prev[commentItem.id] }))
+                  }}
+                >
+                  ⋯
+                </button>
+                {showCommentMenus[commentItem.id] && (
+                  <div className="roadmap-community-modal-comment-menu">
+                    <button 
+                      className="roadmap-community-modal-comment-menu-item" 
+                      onClick={() => handleEditComment(commentItem.id, commentItem.content)}
+                    >
+                      Chỉnh sửa
+                    </button>
+                    <button 
+                      className="roadmap-community-modal-comment-menu-item roadmap-community-modal-comment-menu-item-delete" 
+                      onClick={() => handleDeleteComment(commentItem.id)}
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          
+          {isEditing ? (
+            <div className="roadmap-community-modal-comment-edit-wrapper">
+              <input
+                type="text"
+                className="roadmap-community-modal-comment-edit-input"
+                value={editingComments[commentItem.id] || ''}
+                onChange={(e) => setEditingComments(prev => ({ ...prev, [commentItem.id]: e.target.value }))}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSaveEdit(commentItem.id)
+                  }
+                  if (e.key === 'Escape') {
+                    handleCancelEdit(commentItem.id)
+                  }
+                }}
+                disabled={submitting}
+                autoFocus
+              />
+              <div className="roadmap-community-modal-comment-edit-actions">
+                <button 
+                  className="roadmap-community-modal-comment-action-btn" 
+                  onClick={() => handleSaveEdit(commentItem.id)}
+                  disabled={submitting}
+                >
+                  Lưu
+                </button>
+                <button 
+                  className="roadmap-community-modal-comment-action-btn" 
+                  onClick={() => handleCancelEdit(commentItem.id)}
+                  disabled={submitting}
+                >
+                  Hủy
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="roadmap-community-modal-comment-text">{renderCommentText(commentItem.content)}</div>
+          )}
+          
+          {!isEditing && (
+            <div className="roadmap-community-modal-comment-actions-row">
+              <button
+                className="roadmap-community-modal-reply-btn"
+                onClick={() => handleReplyClick(commentItem.id, commentItem.author)}
+              >
+                Trả lời
+              </button>
+            </div>
+          )}
+
+          {showReplyInputs[commentItem.id] && !isEditing && (
+            <div className="roadmap-community-modal-comment-input-wrapper">
+              <input
+                type="text"
+                placeholder="Reply..."
+                className="roadmap-community-modal-comment-input"
+                value={replyTexts[commentItem.id] || ''}
+                onChange={(e) => {
+                  handleReplyInputChange(e, commentItem.id, commentItem.author)
+                }}
+                onKeyDown={(e) => {
+                  handleReplyInputKeyDown(e, commentItem.id, commentItem.author)
+                }}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSubmitReply(commentItem.id)
+                  }
+                }}
+                disabled={submitting}
+                autoFocus
+              />
+            </div>
+          )}
+
+          {/* Render replies */}
+          {commentItem.replies && commentItem.replies.length > 0 && (
+            <div className="roadmap-community-modal-comment-replies">
+              {flattenReplies(commentItem.replies).map(reply => renderCommentItem(reply, true))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div 
+      className="roadmap-community-modal-overlay" 
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose()
+        }
+      }}
+    >
+      <div
+        className="roadmap-community-modal"
+        onClick={(e) => {
+          e.stopPropagation()
+        }}
+      >
+        <div className="roadmap-community-modal-header">
+          <h2 className="roadmap-community-modal-title">Community - Toàn bộ Roadmap</h2>
+          <button className="roadmap-community-modal-close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+
+        <div className="roadmap-community-modal-content">
+          {loadingComments ? (
+            <div className="roadmap-community-modal-loading">Đang tải...</div>
+          ) : comments.length === 0 ? (
+            <div className="roadmap-community-modal-empty">Chưa có bình luận nào</div>
+          ) : (
+            <div className="roadmap-community-modal-comments">
+              {comments.map(comment => renderCommentItem(comment))}
+            </div>
+          )}
+
+          {/* New Comment Input */}
+          <div className="roadmap-community-modal-new-comment">
+            <input
+              type="text"
+              placeholder="Viết bình luận..."
+              className="roadmap-community-modal-new-comment-input"
+              value={newCommentText}
+              onChange={(e) => setNewCommentText(e.target.value)}
+              onKeyPress={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  handleSubmitComment()
+                }
+              }}
+              disabled={submitting}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmCommentId !== null && (
+        <div className="roadmap-community-modal-delete-overlay" onClick={handleCancelDelete}>
+          <div className="roadmap-community-modal-delete-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="roadmap-community-modal-delete-title">Xác nhận xóa</div>
+            <div className="roadmap-community-modal-delete-message">
+              Bạn có chắc chắn muốn xóa bình luận này?
+            </div>
+            <div className="roadmap-community-modal-delete-actions">
+              <button
+                className="roadmap-community-modal-delete-btn roadmap-community-modal-delete-btn-cancel"
+                onClick={handleCancelDelete}
+                disabled={submitting}
+              >
+                Hủy
+              </button>
+              <button
+                className="roadmap-community-modal-delete-btn roadmap-community-modal-delete-btn-confirm"
+                onClick={handleConfirmDelete}
+                disabled={submitting}
+              >
+                Xóa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+

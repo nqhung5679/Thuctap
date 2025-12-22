@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ReactFlowProvider } from '@xyflow/react'
 import { Spin, Alert, Empty, Button } from 'antd'
-import { ArrowLeftOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, MessageOutlined } from '@ant-design/icons'
 
 import { getRoadmapView } from '../services'
 import type { RoadmapViewApiResponse } from '../types'
@@ -11,6 +11,7 @@ import {
   type RoadmapFlowModel,
 } from '../mappers/roadmapViewFlowMapper'
 import { RoadmapFlowView } from './RoadmapFlowView'
+import { RoadmapCommunityModal } from './RoadmapCommunityModal'
 import { useFormError } from '@/shared/hooks'
 import { ROADMAP_MESSAGES } from '../constants/messages'
 import { ROUTES } from '@/shared/constants'
@@ -25,6 +26,7 @@ export default function RoadmapViewPage(): React.ReactElement {
   const [error, setError] = useState<string | null>(null)
   const [roadmapName, setRoadmapName] = useState<string>('')
   const [roadmapDescription, setRoadmapDescription] = useState<string>('')
+  const [showCommunityModal, setShowCommunityModal] = useState<boolean>(false)
   const { handleError } = useFormError()
 
   useEffect(() => {
@@ -165,6 +167,16 @@ export default function RoadmapViewPage(): React.ReactElement {
             <p className="roadmap-view-toolbar-description">{roadmapDescription}</p>
           )}
         </div>
+        <div className="roadmap-view-toolbar-right">
+          <Button
+            type="primary"
+            icon={<MessageOutlined />}
+            onClick={() => setShowCommunityModal(true)}
+            className="roadmap-view-community-btn"
+          >
+            Community
+          </Button>
+        </div>
       </div>
 
       <div className="roadmap-view-layout">
@@ -178,6 +190,14 @@ export default function RoadmapViewPage(): React.ReactElement {
           </ReactFlowProvider>
         </section>
       </div>
+
+      {/* Roadmap Community Modal */}
+      {showCommunityModal && (
+        <RoadmapCommunityModal
+          roadmapId={roadmapId}
+          onClose={() => setShowCommunityModal(false)}
+        />
+      )}
     </div>
   )
 }

@@ -46,8 +46,16 @@
   min-width: 0;
 }
 
-.roadmap-view-community-btn {
+.roadmap-view-toolbar-right {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.roadmap-view-community-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .roadmap-view-toolbar-title {

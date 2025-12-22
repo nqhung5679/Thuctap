@@ -77,6 +77,12 @@ export function RoadmapFlowView({
 
   const handleNodeClick = (_event: React.MouseEvent, node: RFNode) => {
     setSelectedNode(node)
+    setSelectedNodeKey(node.id)
+    
+    // Update URL with node query parameter
+    const searchParams = new URLSearchParams(location.search)
+    searchParams.set('node', node.id)
+    navigate({ pathname: location.pathname, search: searchParams.toString() }, { replace: true })
   }
 
   const handleCloseModal = () => {

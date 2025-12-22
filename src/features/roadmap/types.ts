@@ -400,3 +400,37 @@ export interface SessionHistoryDetailApiResponse {
   data: SessionHistoryDetailResponseData
   error: string | null
 }
+
+// Comment types
+export type CommentTargetType = 'ROADMAP' | 'NODE'
+export type CommentSortType = 'NEWEST' | 'OLDEST' | 'POPULAR'
+
+export interface CommentUserSummary {
+  id: number
+  name: string
+  avatar_url?: string
+}
+
+export interface CommentResponse {
+  id: number
+  content: string
+  status: string
+  created_at: string
+  updated_at: string
+  user: CommentUserSummary
+  reply_to_user?: CommentUserSummary
+  replies?: CommentResponse[]
+}
+
+export interface CreateCommentRequest {
+  content: string
+  target_type: CommentTargetType
+  target_id?: number
+  reply_to_comment_id?: number
+  node_key?: string
+  roadmap_id?: number
+}
+
+export interface UpdateCommentRequest {
+  content: string
+}

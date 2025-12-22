@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
     SEARCH: '/api/search',
     GET_BY_ID: '/api/roadmaps/:id',
     GET_JSON: '/api/roadmaps/:id/json',
+    GET_NODES: '/api/roadmaps/:id/nodes',
     BUILDER: {
       GET: '/api/roadmaps/:id/builder',
     },
