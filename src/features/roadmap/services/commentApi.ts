@@ -45,17 +45,25 @@ export async function getCommentsApi(
 ): Promise<BackendCommentResponse[]> {
   try {
     const { get } = await import('@/services/api')
+    const params: any = {
+      targetType,
+      sort,
+      page,
+      size,
+    };
+
+    // LOGIC FIX: Map targetId vào đúng tên param mà Backend yêu cầu
+    if (targetType === 'ROADMAP') {
+      params.roadmapId = targetId; // Gửi key "roadmapId"
+    }
+
+    // Hoặc nếu Backend CHỈ dùng roadmapId cho mọi trường hợp (ít khả năng):
+    // params.roadmapId = targetId;
+
     const response = await get<ApiResponse<BackendCommentPageResponse>>(
       API_ENDPOINTS.COMMENT.BASE,
-      {
-        targetType,
-        targetId,
-        sort,
-        page,
-        size,
-      },
-      { skipAuth }
-    )
+      params // Truyền object params đã sửa
+    );
 
     // Handle null response (401 when skipAuth is true)
     if (!response) {
