@@ -43,16 +43,21 @@ export async function getCommentsApi(
   size: number = 100
 ): Promise<BackendCommentResponse[]> {
   try {
+    const params: any = {
+      targetType,
+      sort,
+      page,
+      size,
+    };
+
+    if (targetType === 'ROADMAP') {
+      params.roadmapId = targetId;
+    }
+
     const response = await get<ApiResponse<BackendCommentPageResponse>>(
       API_ENDPOINTS.COMMENT.BASE,
-      {
-        targetType,
-        targetId,
-        sort,
-        page,
-        size,
-      }
-    )
+      params
+    );
 
     const unwrapped = unwrapApiResponse(response)
     return unwrapped?.content || []
