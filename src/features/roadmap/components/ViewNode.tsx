@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps, Node } from '@xyflow/react'
-import { CheckCircleOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, FileTextOutlined, CommentOutlined } from '@ant-design/icons'
 import type {
   RoadmapFlowNodeData,
 } from '../mappers/roadmapViewFlowMapper'
@@ -54,8 +54,20 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
   const IconComponent = getIconComponent(iconName)
   const hasIcon = Boolean(IconComponent)
 
-  // Check if node has assessment
-  const hasAssessment = true // Assume assessment is always available (can be enhanced later)
+  // Check if node has assessment (only show if assessmentOverview exists and has valid assessment data)
+  const hasAssessment = Boolean(
+    data.assessmentOverview && 
+    data.assessmentOverview.assessment && 
+    data.assessmentOverview.assessment.id &&
+    typeof data.assessmentOverview.assessment.id === 'number'
+  )
+  
+  // Check if node has resources
+  const hasResources = Boolean(data.resources && data.resources.length > 0)
+  
+  // Check if node has comments (we'll show icon if node can have comments)
+  // Note: Comment count would need to be fetched separately or added to node data
+  const hasComments = true // Always show comment icon (can be enhanced to check actual count later)
   
   // Build border style string
   const borderStyleString = borderWidth > 0 
@@ -151,12 +163,24 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         </div>
       </div>
       
-      {/* Assessment indicator in top-right corner */}
-      {hasAssessment && (
+      {/* Resource indicators in top-right corner */}
+      {(hasAssessment || hasResources || hasComments) && (
         <div className="view-node-resource-indicators">
-          <div className="view-node-resource-icon" title="Assessment">
-            <CheckCircleOutlined />
-          </div>
+          {hasAssessment && (
+            <div className="view-node-resource-icon" title="Assessment">
+              <CheckCircleOutlined />
+            </div>
+          )}
+          {hasResources && (
+            <div className="view-node-resource-icon" title="Resources">
+              <FileTextOutlined />
+            </div>
+          )}
+          {hasComments && (
+            <div className="view-node-resource-icon" title="Comments">
+              <CommentOutlined />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -22,8 +22,10 @@ export const API_ENDPOINTS = {
     GET_BY_ID: '/api/roadmaps/:id',
     GET_JSON: '/api/roadmaps/:id/json',
     GET_NODES: '/api/roadmaps/:id/nodes',
+    LIST_ROADMAPS_LINK: '/api/roadmaps/list-roadmaps-link',
     BUILDER: {
       GET: '/api/roadmaps/:id/builder',
+      SELECT_ROADMAP_LINK: '/api/roadmaps/:id/builder/nodes/:nodeKey/roadmap-link/:linkRoadmapId/select',
     },
   },
   TAG: {

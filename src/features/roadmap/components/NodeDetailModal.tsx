@@ -182,6 +182,14 @@ export function NodeDetailModal({
   const iconName = nodeData.rawDataJson?.icon as string | undefined
   const IconComponent = getIconComponent(iconName)
   const hasDescription = Boolean(nodeData.description)
+  
+  // Check if node has assessment (only show Take Assessment button if assessment exists)
+  const hasAssessment = Boolean(
+    nodeData.assessmentOverview && 
+    nodeData.assessmentOverview.assessment && 
+    nodeData.assessmentOverview.assessment.id &&
+    typeof nodeData.assessmentOverview.assessment.id === 'number'
+  )
 
   const handleStartAssessment = () => {
     // AssessmentOverviewModal will handle navigation
@@ -763,6 +771,52 @@ export function NodeDetailModal({
               </div>
             )}
             <h2 className="node-detail-modal-title">{nodeData.name || nodeData.label}</h2>
+            {(nodeData.roadmapLink || roadmapIdParam) && (
+              <button
+                className="node-detail-modal-open-roadmap-btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  // Nếu có roadmapLink, mở roadmap đó, nếu không thì mở roadmap hiện tại
+                  const roadmapId = nodeData.roadmapLink?.id || (roadmapIdParam ? parseInt(roadmapIdParam, 10) : null)
+                  if (roadmapId && !isNaN(roadmapId)) {
+                    const roadmapUrl = `/user/roadmap/${roadmapId}`
+                    window.open(roadmapUrl, '_blank', 'noopener,noreferrer')
+                  }
+                }}
+                title={nodeData.roadmapLink ? `Mở roadmap: ${nodeData.roadmapLink.name}` : "Mở roadmap trong tab mới"}
+                aria-label={nodeData.roadmapLink ? `Mở roadmap: ${nodeData.roadmapLink.name}` : "Mở roadmap trong tab mới"}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M12 9V12C12 12.5304 11.7893 13.0391 11.4142 13.4142C11.0391 13.7893 10.5304 14 10 14H4C3.46957 14 2.96086 13.7893 2.58579 13.4142C2.21071 13.0391 2 12.5304 2 12V4C2 3.46957 2.21071 2.96086 2.58579 2.58579C2.96086 2.21071 3.46957 2 4 2H7"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M10 2H14V6"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M6 10L14 2"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
           </div>
           <button className="node-detail-modal-close" onClick={onClose}>
             {ROADMAP_MESSAGES.CLOSE_BUTTON}
@@ -776,22 +830,24 @@ export function NodeDetailModal({
             </div>
           )}
 
-          <div className="node-detail-modal-actions">
-            <button
-              className="node-detail-modal-assessment-btn"
-              onClick={() => {
-                // Reset assessment when opening modal to trigger fresh load
-                setAssessment(null)
-                setShowPreAssessment(true)
-              }}
-            >
-              Take Assessment
-            </button>
-          </div>
+          {hasAssessment && (
+            <div className="node-detail-modal-actions">
+              <button
+                className="node-detail-modal-assessment-btn"
+                onClick={() => {
+                  // Reset assessment when opening modal to trigger fresh load
+                  setAssessment(null)
+                  setShowPreAssessment(true)
+                }}
+              >
+                Take Assessment
+              </button>
+            </div>
+          )}
 
           {/* Resources Section */}
           {nodeData.resources && nodeData.resources.length > 0 && (
-            <div className="node-detail-modal-resources">
+            <div className={`node-detail-modal-resources ${!hasAssessment ? 'node-detail-modal-resources--no-assessment' : ''}`}>
               <h3 className="node-detail-modal-resources-title">Resources:</h3>
               <div className="node-detail-modal-resources-list">
                 {nodeData.resources.map((resource) => {

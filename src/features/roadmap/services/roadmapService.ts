@@ -199,3 +199,44 @@ export async function getRoadmapView(
     throw error
   }
 }
+
+export interface RoadmapLinkSelect {
+  id: number
+  name: string
+}
+
+export async function getRoadmapLinks(): Promise<RoadmapLinkSelect[]> {
+  try {
+    const response = await get<ApiResponse<RoadmapLinkSelect[]>>(API_ENDPOINTS.ROADMAP.LIST_ROADMAPS_LINK)
+    
+    if (!response.success || !response.data) {
+      return []
+    }
+    
+    return response.data
+  } catch (error) {
+    console.error('Error fetching roadmap links:', error)
+    return []
+  }
+}
+
+export async function selectRoadmapLink(
+  roadmapId: number,
+  nodeKey: string,
+  linkRoadmapId: number
+): Promise<boolean> {
+  try {
+    const url = API_ENDPOINTS.ROADMAP.BUILDER.SELECT_ROADMAP_LINK
+      .replace(':id', roadmapId.toString())
+      .replace(':nodeKey', nodeKey)
+      .replace(':linkRoadmapId', linkRoadmapId.toString())
+    
+    const { post } = await import('@/services/api')
+    const response = await post<ApiResponse<boolean>>(url, {})
+    
+    return response.success && response.data === true
+  } catch (error) {
+    console.error('Error selecting roadmap link:', error)
+    return false
+  }
+}
