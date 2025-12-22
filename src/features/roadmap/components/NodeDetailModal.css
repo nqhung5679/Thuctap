@@ -715,6 +715,43 @@
   text-decoration: underline;
 }
 
+.node-detail-modal-show-replies-btn {
+  background: none;
+  border: none;
+  color: #6b7280;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 8px 0;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.node-detail-modal-show-replies-btn:hover {
+  color: #3b82f6;
+  text-decoration: underline;
+}
+
+.node-detail-modal-load-more-comments-btn {
+  background: none;
+  border: 1px solid #e5e7eb;
+  color: #3b82f6;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 10px 16px;
+  margin-top: 16px;
+  border-radius: 6px;
+  width: 100%;
+  transition: all 0.2s;
+}
+
+.node-detail-modal-load-more-comments-btn:hover {
+  background-color: #f3f4f6;
+  border-color: #3b82f6;
+  color: #2563eb;
+}
+
 .node-detail-modal-reply-actions {
   display: flex;
   gap: 8px;

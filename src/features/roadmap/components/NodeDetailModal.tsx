@@ -42,6 +42,8 @@ export function NodeDetailModal({
   const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
   const [showEmojiPicker, setShowEmojiPicker] = useState<{ type: 'new' | 'reply'; id?: number } | null>(null)
+  const [showReplies, setShowReplies] = useState<Record<number, boolean>>({})
+  const [visibleCommentsCount, setVisibleCommentsCount] = useState(10)
   const emojiPickerRef = useRef<HTMLDivElement>(null)
 
   // Check if user is authenticated
@@ -95,6 +97,24 @@ export function NodeDetailModal({
       })
     }
   }, [comments, commentSort])
+
+  // Reset visible comments count when comments or sort changes
+  React.useEffect(() => {
+    setVisibleCommentsCount(10)
+  }, [comments, commentSort])
+
+  // Get visible comments (paginated)
+  const visibleComments = React.useMemo(() => {
+    return sortedComments.slice(0, visibleCommentsCount)
+  }, [sortedComments, visibleCommentsCount])
+
+  // Check if there are more comments to show
+  const hasMoreComments = sortedComments.length > visibleCommentsCount
+
+  // Load more comments
+  const handleLoadMoreComments = () => {
+    setVisibleCommentsCount(prev => prev + 10)
+  }
 
   // Load comments when node changes
   useEffect(() => {
@@ -461,6 +481,26 @@ export function NodeDetailModal({
       })
     }
     return result
+  }
+
+  // Count total replies including nested ones
+  const countTotalReplies = (comment: Comment): number => {
+    if (!comment.replies || comment.replies.length === 0) {
+      return 0
+    }
+    let count = comment.replies.length
+    comment.replies.forEach(reply => {
+      count += countTotalReplies(reply)
+    })
+    return count
+  }
+
+  // Toggle show/hide replies
+  const toggleShowReplies = (commentId: number) => {
+    setShowReplies(prev => ({
+      ...prev,
+      [commentId]: !prev[commentId]
+    }))
   }
 
   // Render comment text with highlighted mentions
@@ -1002,7 +1042,8 @@ export function NodeDetailModal({
                   No comments yet. Be the first to comment!
                 </div>
               ) : (
-                sortedComments.map((comment) => (
+                <>
+                  {visibleComments.map((comment) => (
                   <div key={comment.id} className="node-detail-modal-comment">
                     <div
                       className="node-detail-modal-comment-avatar"
@@ -1180,8 +1221,20 @@ export function NodeDetailModal({
                         </div>
                       )}
 
-                      {/* Replies - All replies at same level (flattened) */}
+                      {/* Replies Toggle Button */}
                       {comment.replies && comment.replies.length > 0 && (
+                        <button
+                          className="node-detail-modal-show-replies-btn"
+                          onClick={() => toggleShowReplies(comment.id)}
+                        >
+                          {showReplies[comment.id] 
+                            ? 'Ẩn phản hồi' 
+                            : `Xem tất cả ${countTotalReplies(comment)} phản hồi`}
+                        </button>
+                      )}
+
+                      {/* Replies - All replies at same level (flattened) */}
+                      {comment.replies && comment.replies.length > 0 && showReplies[comment.id] && (
                         <div className="node-detail-modal-comment-replies">
                           {comment.replies.map((reply) => {
                             // Flatten all nested replies to same level
@@ -1192,11 +1245,20 @@ export function NodeDetailModal({
                               </React.Fragment>
                             )
                           })}
-            </div>
-          )}
+                        </div>
+                      )}
         </div>
       </div>
-                ))
+                  ))}
+                  {hasMoreComments && (
+                    <button
+                      className="node-detail-modal-load-more-comments-btn"
+                      onClick={handleLoadMoreComments}
+                    >
+                      Xem thêm
+                    </button>
+                  )}
+                </>
               )}
             </div>
 

@@ -25,6 +25,8 @@ export function RoadmapCommunityModal({
   const [showReplyInputs, setShowReplyInputs] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
   const [showEmojiPicker, setShowEmojiPicker] = useState<{ type: 'new' | 'reply'; id?: number } | null>(null)
+  const [showReplies, setShowReplies] = useState<Record<number, boolean>>({})
+  const [visibleCommentsCount, setVisibleCommentsCount] = useState(10)
   const emojiPickerRef = useRef<HTMLDivElement>(null)
   
   // Check if user is authenticated
@@ -78,6 +80,24 @@ export function RoadmapCommunityModal({
       })
     }
   }, [comments, commentSort])
+
+  // Reset visible comments count when comments or sort changes
+  useEffect(() => {
+    setVisibleCommentsCount(10)
+  }, [comments, commentSort])
+
+  // Get visible comments (paginated)
+  const visibleComments = useMemo(() => {
+    return sortedComments.slice(0, visibleCommentsCount)
+  }, [sortedComments, visibleCommentsCount])
+
+  // Check if there are more comments to show
+  const hasMoreComments = sortedComments.length > visibleCommentsCount
+
+  // Load more comments
+  const handleLoadMoreComments = () => {
+    setVisibleCommentsCount(prev => prev + 10)
+  }
 
   // Load comments when modal opens
   useEffect(() => {
@@ -471,13 +491,34 @@ export function RoadmapCommunityModal({
     return result
   }
 
+  // Count total replies including nested ones
+  const countTotalReplies = (comment: Comment & { nodeKey?: string; nodeName?: string }): number => {
+    if (!comment.replies || comment.replies.length === 0) {
+      return 0
+    }
+    let count = comment.replies.length
+    comment.replies.forEach(reply => {
+      count += countTotalReplies(reply as Comment & { nodeKey?: string; nodeName?: string })
+    })
+    return count
+  }
+
+  // Toggle show/hide replies
+  const toggleShowReplies = (commentId: number) => {
+    setShowReplies(prev => ({
+      ...prev,
+      [commentId]: !prev[commentId]
+    }))
+  }
+
   // Render a single comment or reply item
-  const renderCommentItem = (commentItem: Comment & { nodeKey?: string; nodeName?: string }, isReply = false) => {
+  const renderCommentItem = (commentItem: Comment & { nodeKey?: string; nodeName?: string }, isReply = false, uniqueKey?: string) => {
     const isEditing = editingComments[commentItem.id] !== undefined
     const isOwner = isCurrentUserComment(commentItem)
+    const key = uniqueKey || `${commentItem.id}-${commentItem.nodeKey || 'root'}`
 
     return (
-      <div key={commentItem.id} className={isReply ? "roadmap-community-modal-comment-reply" : "roadmap-community-modal-comment"}>
+      <div key={key} className={isReply ? "roadmap-community-modal-comment-reply" : "roadmap-community-modal-comment"}>
         <div
           className="roadmap-community-modal-comment-avatar"
           style={{ backgroundColor: commentItem.avatarColor }}
@@ -645,10 +686,24 @@ export function RoadmapCommunityModal({
             </div>
           )}
 
-          {/* Render replies */}
+          {/* Replies Toggle Button */}
           {commentItem.replies && commentItem.replies.length > 0 && (
+            <button
+              className="roadmap-community-modal-show-replies-btn"
+              onClick={() => toggleShowReplies(commentItem.id)}
+            >
+              {showReplies[commentItem.id] 
+                ? 'Ẩn phản hồi' 
+                : `Xem tất cả ${countTotalReplies(commentItem)} phản hồi`}
+            </button>
+          )}
+
+          {/* Render replies */}
+          {commentItem.replies && commentItem.replies.length > 0 && showReplies[commentItem.id] && (
             <div className="roadmap-community-modal-comment-replies">
-              {flattenReplies(commentItem.replies).map(reply => renderCommentItem(reply, true))}
+              {flattenReplies(commentItem.replies).map((reply, index) => 
+                renderCommentItem(reply, true, `${commentItem.id}-${reply.id}-${index}`)
+              )}
             </div>
           )}
         </div>
@@ -700,7 +755,15 @@ export function RoadmapCommunityModal({
             <div className="roadmap-community-modal-empty">Chưa có bình luận nào</div>
           ) : (
             <div className="roadmap-community-modal-comments">
-              {sortedComments.map(comment => renderCommentItem(comment))}
+              {visibleComments.map((comment, index) => renderCommentItem(comment, false, `${comment.id}-${comment.nodeKey || 'root'}-${index}`))}
+              {hasMoreComments && (
+                <button
+                  className="roadmap-community-modal-load-more-comments-btn"
+                  onClick={handleLoadMoreComments}
+                >
+                  Xem thêm
+                </button>
+              )}
             </div>
           )}
 
