@@ -81,6 +81,15 @@ export interface RoadmapJson {
   edges: RoadmapEdge[]
 }
 
+export interface ResourceResponse {
+  id: number
+  name: string
+  resource_type: string
+  resource_url: string
+  created_at?: string
+  updated_at?: string
+}
+
 export interface RoadmapViewApiNode {
   node_key: string
   name: string
@@ -91,6 +100,7 @@ export interface RoadmapViewApiNode {
   parent_node_key: string | null
   data_json: Record<string, unknown> | null
   assessmentOverview?: AssessmentOverviewApiData | null
+  resources?: ResourceResponse[]
 }
 
 export interface RoadmapViewApiEdge {

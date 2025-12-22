@@ -26,6 +26,7 @@ export type RoadmapFlowNodeData = {
   parentNodeKey: string | null
   rawDataJson: Record<string, unknown> | null
   assessmentOverview?: import('../types').AssessmentOverviewApiData | null
+  resources?: import('../types').ResourceResponse[]
 }
 
 export type RoadmapFlowEdgeData = {
@@ -76,6 +77,7 @@ function mapApiNodesToFlowNodes(
         parentNodeKey: apiNode.parent_node_key,
         rawDataJson: apiNode.data_json ?? null,
         assessmentOverview: apiNode.assessmentOverview ?? (apiNode as any).assessment_overview ?? null,
+        resources: apiNode.resources ?? [],
       },
     }
   })

@@ -148,6 +148,50 @@ export function NodeDetailModal({
               Take Assessment
             </button>
           </div>
+
+          {/* Resources Section */}
+          {nodeData.resources && nodeData.resources.length > 0 && (
+            <div className="node-detail-modal-resources">
+              <h3 className="node-detail-modal-resources-title">Resources:</h3>
+              <div className="node-detail-modal-resources-list">
+                {nodeData.resources.map((resource) => {
+                  const resourceType = resource.resource_type?.toUpperCase() || 'LINK'
+                  const resourceName = resource.name || 'Resource'
+                  
+                  // Map resource type to display name
+                  const getTypeDisplayName = (type: string) => {
+                    switch (type) {
+                      case 'COURSE':
+                        return 'Course'
+                      case 'LINK':
+                        return 'Link'
+                      case 'FILE':
+                        return 'File'
+                      default:
+                        return type
+                    }
+                  }
+                  
+                  const typeDisplayName = getTypeDisplayName(resourceType)
+                  
+                  return (
+                    <a
+                      key={resource.id}
+                      href={resource.resource_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="node-detail-modal-resource-item"
+                    >
+                      <span className={`node-detail-modal-resource-tag node-detail-modal-resource-tag-${resourceType.toLowerCase()}`}>
+                        {typeDisplayName}
+                      </span>
+                      <span className="node-detail-modal-resource-text">{resourceName}</span>
+                    </a>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

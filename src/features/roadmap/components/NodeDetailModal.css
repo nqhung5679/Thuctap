@@ -684,6 +684,74 @@
   color: #6c757d;
 }
 
+/* Resources Section */
+.node-detail-modal-resources {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.node-detail-modal-resources-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  color: #212529;
+}
+
+.node-detail-modal-resources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Resource Item Base */
+.node-detail-modal-resource-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  width: 100%;
+}
+
+/* Resource Tag */
+.node-detail-modal-resource-tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.node-detail-modal-resource-tag-course {
+  background-color: #fbbf24;
+}
+
+.node-detail-modal-resource-tag-link {
+  background-color: #a78bfa;
+}
+
+.node-detail-modal-resource-tag-file {
+  background-color: #60a5fa;
+}
+
+/* Resource Text */
+.node-detail-modal-resource-text {
+  color: #3b82f6;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: underline;
+  flex: 1;
+}
+
+.node-detail-modal-resource-item:hover .node-detail-modal-resource-text {
+  color: #2563eb;
+}
+
 @media (max-width: 768px) {
   .node-detail-modal {
     width: 100vw;

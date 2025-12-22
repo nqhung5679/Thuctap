@@ -10,7 +10,7 @@ export abstract class BasePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.baseURL = process.env.VITE_APP_URL || 'http://localhost:5173';
+    this.baseURL = process.env.VITE_APP_URL || 'http://localhost:5174';
   }
 
   /**
