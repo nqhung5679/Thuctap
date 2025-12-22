@@ -337,6 +337,13 @@
   color: #212529;
 }
 
+.node-detail-modal-community-count {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #6b7280;
+  margin-left: 4px;
+}
+
 .node-detail-modal-community-sort {
   padding: 4px 8px;
   border: none;
@@ -398,6 +405,14 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: #ffffff;
+  overflow: hidden;
+}
+
+.node-detail-modal-comment-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .node-detail-modal-comment-content {
@@ -587,15 +602,19 @@
 
 .node-detail-modal-comment-input-wrapper {
   position: relative;
+  margin-top: 8px;
+}
+
+.node-detail-modal-comment-input-container {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
 }
 
 .node-detail-modal-comment-input {
   flex: 1;
-  padding: 10px 14px;
+  padding: 10px 40px 10px 14px;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   font-size: 0.9rem;
@@ -642,7 +661,7 @@
   cursor: not-allowed;
 }
 
-.node-detail-modal-emoji-picker {
+.node-detail-modal-emoji-picker-wrapper {
   position: absolute;
   bottom: 100%;
   right: 0;

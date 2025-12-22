@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 import React from 'react'
 import type { Node } from '@xyflow/react'
@@ -9,9 +9,10 @@ import { ROADMAP_MESSAGES } from '../constants/messages'
 import { mapApiResponseToAssessmentInfo } from '../services/assessmentService'
 import type { AssessmentOverviewApiData } from '../types'
 import { AssessmentOverviewModal } from './AssessmentOverviewModal'
-import { getComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
+import { getComments, createComment, updateComment, deleteComment, isCurrentUserComment, getNodeCommentCount, type Comment } from '../services/commentService'
 import { STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem } from '@/shared/utils'
+import EmojiPicker, { type EmojiClickData } from 'emoji-picker-react'
 import './NodeDetailModal.css'
 
 
@@ -40,9 +41,26 @@ export function NodeDetailModal({
   const [editingComments, setEditingComments] = useState<Record<number, string>>({})
   const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
+  const [showEmojiPicker, setShowEmojiPicker] = useState<{ type: 'new' | 'reply'; id?: number } | null>(null)
+  const emojiPickerRef = useRef<HTMLDivElement>(null)
 
   // Check if user is authenticated
   const isAuthenticated = Boolean(getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN))
+
+  // Count total comments including replies
+  const totalCommentCount = React.useMemo(() => {
+    const countAllComments = (commentList: Comment[]): number => {
+      let count = 0
+      for (const comment of commentList) {
+        count += 1 // Count the comment itself
+        if (comment.replies && comment.replies.length > 0) {
+          count += countAllComments(comment.replies)
+        }
+      }
+      return count
+    }
+    return countAllComments(comments)
+  }, [comments])
 
   // Sort comments based on selected sort option
   const sortedComments = React.useMemo(() => {
@@ -112,7 +130,7 @@ export function NodeDetailModal({
     loadComments()
   }, [node, roadmapIdParam, location.search])
 
-  // Close menus when clicking outside
+  // Close menus and emoji picker when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement
@@ -120,6 +138,12 @@ export function NodeDetailModal({
       if (!target.closest('.node-detail-modal-comment-menu-container') && 
           !target.closest('.node-detail-modal-comment-menu')) {
         setShowCommentMenus({})
+      }
+      
+      // Close emoji picker when clicking outside
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(target) &&
+          !target.closest('.node-detail-modal-emoji-btn')) {
+        setShowEmojiPicker(null)
       }
     }
     
@@ -574,6 +598,26 @@ export function NodeDetailModal({
     }
   }
 
+  // Handle emoji selection
+  const handleEmojiClick = (emojiData: EmojiClickData, type: 'new' | 'reply', id?: number) => {
+    const emoji = emojiData.emoji
+    if (type === 'new') {
+      setNewCommentText(prev => prev + emoji)
+    } else if (id !== undefined) {
+      setReplyTexts(prev => ({ ...prev, [id]: (prev[id] || '') + emoji }))
+    }
+    setShowEmojiPicker(null)
+  }
+
+  // Toggle emoji picker
+  const toggleEmojiPicker = (type: 'new' | 'reply', id?: number) => {
+    if (showEmojiPicker?.type === type && showEmojiPicker?.id === id) {
+      setShowEmojiPicker(null)
+    } else {
+      setShowEmojiPicker({ type, id })
+    }
+  }
+
   // Handle backspace in reply input - delete entire @authorName if backspace at start
   const handleReplyInputKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
@@ -615,7 +659,24 @@ export function NodeDetailModal({
           className="node-detail-modal-comment-avatar"
           style={{ backgroundColor: replyItem.avatarColor }}
         >
-          {replyItem.authorInitials}
+          {replyItem.avatarUrl ? (
+            <img 
+              src={replyItem.avatarUrl} 
+              alt={replyItem.author}
+              className="node-detail-modal-comment-avatar-img"
+              onError={(e) => {
+                // Fallback to initials if image fails to load
+                const target = e.target as HTMLImageElement
+                target.style.display = 'none'
+                const parent = target.parentElement
+                if (parent) {
+                  parent.textContent = replyItem.authorInitials
+                }
+              }}
+            />
+          ) : (
+            replyItem.authorInitials
+          )}
         </div>
         <div className="node-detail-modal-comment-content">
           <div className="node-detail-modal-comment-header">
@@ -724,26 +785,48 @@ export function NodeDetailModal({
           {/* Reply Input - Show when clicked */}
           {showReplyInputs[replyItem.id] && !isEditing && (
             <div className="node-detail-modal-comment-input-wrapper">
-              <input
-                type="text"
-                placeholder="Reply..."
-                className="node-detail-modal-comment-input"
-                value={replyTexts[replyItem.id] || ''}
-                onChange={(e) => {
-                  handleReplyInputChange(e, replyItem.id, replyItem.author)
-                }}
-                onKeyDown={(e) => {
-                  handleReplyInputKeyDown(e, replyItem.id, replyItem.author)
-                }}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleSubmitReply(replyItem.id)
-                  }
-                }}
-                disabled={submitting}
-                autoFocus
-              />
+              <div className="node-detail-modal-comment-input-container">
+                <input
+                  type="text"
+                  placeholder="Reply..."
+                  className="node-detail-modal-comment-input"
+                  value={replyTexts[replyItem.id] || ''}
+                  onChange={(e) => {
+                    handleReplyInputChange(e, replyItem.id, replyItem.author)
+                  }}
+                  onKeyDown={(e) => {
+                    handleReplyInputKeyDown(e, replyItem.id, replyItem.author)
+                  }}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleSubmitReply(replyItem.id)
+                    }
+                  }}
+                  disabled={submitting}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  className="node-detail-modal-emoji-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleEmojiPicker('reply', replyItem.id)
+                  }}
+                  disabled={submitting}
+                >
+                  😊
+                </button>
+              </div>
+              {showEmojiPicker?.type === 'reply' && showEmojiPicker?.id === replyItem.id && (
+                <div className="node-detail-modal-emoji-picker-wrapper" ref={emojiPickerRef}>
+                  <EmojiPicker
+                    onEmojiClick={(emojiData) => handleEmojiClick(emojiData, 'reply', replyItem.id)}
+                    width={350}
+                    height={400}
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -897,7 +980,9 @@ export function NodeDetailModal({
           {/* Community Section */}
           <div className="node-detail-modal-community">
             <div className="node-detail-modal-community-header">
-              <h3 className="node-detail-modal-community-title">Community</h3>
+              <h3 className="node-detail-modal-community-title">
+                Community {totalCommentCount > 0 && <span className="node-detail-modal-community-count">({totalCommentCount})</span>}
+              </h3>
               <select
                 className="node-detail-modal-community-sort"
                 value={commentSort}
@@ -923,7 +1008,24 @@ export function NodeDetailModal({
                       className="node-detail-modal-comment-avatar"
                       style={{ backgroundColor: comment.avatarColor }}
                     >
-                      {comment.authorInitials}
+                      {comment.avatarUrl ? (
+                        <img 
+                          src={comment.avatarUrl} 
+                          alt={comment.author}
+                          className="node-detail-modal-comment-avatar-img"
+                          onError={(e) => {
+                            // Fallback to initials if image fails to load
+                            const target = e.target as HTMLImageElement
+                            target.style.display = 'none'
+                            const parent = target.parentElement
+                            if (parent) {
+                              parent.textContent = comment.authorInitials
+                            }
+                          }}
+                        />
+                      ) : (
+                        comment.authorInitials
+                      )}
                     </div>
                     <div className="node-detail-modal-comment-content">
                       <div className="node-detail-modal-comment-header">
@@ -1034,25 +1136,47 @@ export function NodeDetailModal({
                       {/* Reply Input - Show when clicked */}
                       {showReplyInputs[comment.id] && editingComments[comment.id] === undefined && (
                         <div className="node-detail-modal-comment-input-wrapper">
-                          <input
-                            type="text"
-                            placeholder="Reply..."
-                            className="node-detail-modal-comment-input"
-                            value={replyTexts[comment.id] || ''}
-                            onChange={(e) => {
-                              handleReplyInputChange(e, comment.id, comment.author)
-                            }}
-                            onKeyDown={(e) => {
-                              handleReplyInputKeyDown(e, comment.id, comment.author)
-                            }}
-                            onKeyPress={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault()
-                                handleSubmitReply(comment.id)
-                              }
-                            }}
-                            disabled={submitting}
-                          />
+                          <div className="node-detail-modal-comment-input-container">
+                            <input
+                              type="text"
+                              placeholder="Reply..."
+                              className="node-detail-modal-comment-input"
+                              value={replyTexts[comment.id] || ''}
+                              onChange={(e) => {
+                                handleReplyInputChange(e, comment.id, comment.author)
+                              }}
+                              onKeyDown={(e) => {
+                                handleReplyInputKeyDown(e, comment.id, comment.author)
+                              }}
+                              onKeyPress={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  e.preventDefault()
+                                  handleSubmitReply(comment.id)
+                                }
+                              }}
+                              disabled={submitting}
+                            />
+                            <button
+                              type="button"
+                              className="node-detail-modal-emoji-btn"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleEmojiPicker('reply', comment.id)
+                              }}
+                              disabled={submitting}
+                            >
+                              😊
+                            </button>
+                          </div>
+                          {showEmojiPicker?.type === 'reply' && showEmojiPicker?.id === comment.id && (
+                            <div className="node-detail-modal-emoji-picker-wrapper" ref={emojiPickerRef}>
+                              <EmojiPicker
+                                onEmojiClick={(emojiData) => handleEmojiClick(emojiData, 'reply', comment.id)}
+                                width={350}
+                                height={400}
+                              />
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -1083,20 +1207,44 @@ export function NodeDetailModal({
                   <p>Vui lòng đăng nhập để bình luận</p>
                 </div>
               ) : (
-                <input
-                  type="text"
-                  placeholder="Viết bình luận..."
-                  className="node-detail-modal-comment-input"
-                  value={newCommentText}
-                  onChange={(e) => setNewCommentText(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      handleSubmitComment()
-                    }
-                  }}
-                  disabled={submitting}
-                />
+                <>
+                  <div className="node-detail-modal-comment-input-container">
+                    <input
+                      type="text"
+                      placeholder="Viết bình luận..."
+                      className="node-detail-modal-comment-input"
+                      value={newCommentText}
+                      onChange={(e) => setNewCommentText(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          handleSubmitComment()
+                        }
+                      }}
+                      disabled={submitting}
+                    />
+                    <button
+                      type="button"
+                      className="node-detail-modal-emoji-btn"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        toggleEmojiPicker('new')
+                      }}
+                      disabled={submitting}
+                    >
+                      😊
+                    </button>
+                  </div>
+                  {showEmojiPicker?.type === 'new' && (
+                    <div className="node-detail-modal-emoji-picker-wrapper" ref={emojiPickerRef}>
+                      <EmojiPicker
+                        onEmojiClick={(emojiData) => handleEmojiClick(emojiData, 'new')}
+                        width={350}
+                        height={400}
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

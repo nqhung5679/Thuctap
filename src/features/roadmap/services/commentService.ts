@@ -4,15 +4,19 @@ import {
   createCommentApi, 
   updateCommentApi, 
   deleteCommentApi,
+  getRoadmapCommentCountApi,
+  getNodeCommentCountApi,
   type BackendCommentResponse 
 } from './commentApi'
 import type { CommentResponse as BackendCommentResponseType } from '../types'
+import { normalizeImageUrl } from '@/shared/utils'
 
 export interface Comment {
   id: number
   author: string
   authorInitials: string
   avatarColor: string
+  avatarUrl?: string
   content: string
   timeAgo: string
   createdAt: string
@@ -102,11 +106,17 @@ function mapBackendCommentToFrontend(
     mapBackendCommentToFrontend(reply, nodeKey, roadmapId, backendComment.id)
   ) || []
 
+  // Normalize avatar URL if present
+  const avatarUrl = backendComment.user?.avatar_url
+    ? normalizeImageUrl(backendComment.user.avatar_url)
+    : undefined
+
   return {
     id: backendComment.id,
     author: authorName,
     authorInitials: getInitials(authorName),
     avatarColor: getAvatarColor(authorName),
+    avatarUrl,
     content: backendComment.content,
     timeAgo: formatRelativeTime(backendComment.created_at),
     createdAt: backendComment.created_at,
@@ -510,6 +520,7 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
                   user: {
                     id: c.userId || 0,
                     name: c.author,
+                    avatar_url: c.avatarUrl || undefined,
                   },
                   replies: [],
                 }
@@ -556,6 +567,7 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
                     user: {
                       id: c.userId || 0,
                       name: c.author,
+                      avatar_url: c.avatarUrl || undefined,
                     },
                     replies: [],
                   }
@@ -658,11 +670,15 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
     const mappedComments = flattenedComments.map(({ comment, nodeKey, nodeName, parentId }) => {
       // Map without nested replies (we'll build them using buildReplies)
       const authorName = comment.user?.name || 'Unknown'
+      const avatarUrl = comment.user?.avatar_url
+        ? normalizeImageUrl(comment.user.avatar_url)
+        : undefined
       return {
         id: comment.id,
         author: authorName,
         authorInitials: getInitials(authorName),
         avatarColor: getAvatarColor(authorName),
+        avatarUrl,
         content: comment.content,
         timeAgo: formatRelativeTime(comment.created_at),
         createdAt: comment.created_at,
@@ -678,8 +694,11 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
       // Check if comment already exists (avoid duplicates)
       const exists = mappedComments.some(c => c.id === comment.id)
       if (!exists) {
+        // Ensure avatarUrl is normalized if present
+        const avatarUrl = comment.avatarUrl ? normalizeImageUrl(comment.avatarUrl) : undefined
         mappedComments.push({
           ...comment,
+          avatarUrl,
           nodeKey,
           nodeName,
           timeAgo: formatRelativeTime(comment.createdAt), // Recalculate timeAgo
@@ -879,4 +898,35 @@ export async function deleteComment(
 export function isCurrentUserComment(comment: Comment): boolean {
   const user = getCurrentUser()
   return comment.userId === user.id || comment.author === user.name
+}
+
+/**
+ * Get comment count for a node
+ */
+export async function getNodeCommentCount(
+  nodeKey: string,
+  roadmapId: number
+): Promise<number> {
+  try {
+    const nodeId = await getNodeIdFromNodeKey(roadmapId, nodeKey)
+    if (!nodeId) {
+      return 0
+    }
+    return await getNodeCommentCountApi(roadmapId, nodeKey)
+  } catch (error) {
+    console.error('Error getting node comment count:', error)
+    return 0
+  }
+}
+
+/**
+ * Get comment count for a roadmap
+ */
+export async function getRoadmapCommentCount(roadmapId: number): Promise<number> {
+  try {
+    return await getRoadmapCommentCountApi(roadmapId)
+  } catch (error) {
+    console.error('Error getting roadmap comment count:', error)
+    return 0
+  }
 }

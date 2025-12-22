@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from 'react'
-import { getRoadmapComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { getRoadmapComments, createComment, updateComment, deleteComment, isCurrentUserComment, getRoadmapCommentCount, type Comment } from '../services/commentService'
 import { STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem } from '@/shared/utils'
+import EmojiPicker, { type EmojiClickData } from 'emoji-picker-react'
 import './RoadmapCommunityModal.css'
 
 interface RoadmapCommunityModalProps {
@@ -23,9 +24,26 @@ export function RoadmapCommunityModal({
   const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
   const [showReplyInputs, setShowReplyInputs] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
+  const [showEmojiPicker, setShowEmojiPicker] = useState<{ type: 'new' | 'reply'; id?: number } | null>(null)
+  const emojiPickerRef = useRef<HTMLDivElement>(null)
   
   // Check if user is authenticated
   const isAuthenticated = Boolean(getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN))
+
+  // Count total comments including replies
+  const totalCommentCount = useMemo(() => {
+    const countAllComments = (commentList: Array<Comment & { nodeKey?: string; nodeName?: string }>): number => {
+      let count = 0
+      for (const comment of commentList) {
+        count += 1 // Count the comment itself
+        if (comment.replies && comment.replies.length > 0) {
+          count += countAllComments(comment.replies as Array<Comment & { nodeKey?: string; nodeName?: string }>)
+        }
+      }
+      return count
+    }
+    return countAllComments(comments)
+  }, [comments])
 
   // Sort comments based on selected sort option
   const sortedComments = useMemo(() => {
@@ -79,13 +97,26 @@ export function RoadmapCommunityModal({
     loadComments()
   }, [roadmapId])
 
-  // Close menus when clicking outside
+  // Close menus, reply inputs, and emoji picker when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement
       if (!target.closest('.roadmap-community-modal-comment-menu-container') && 
           !target.closest('.roadmap-community-modal-comment-menu')) {
         setShowCommentMenus({})
+      }
+      
+      // Close reply inputs when clicking outside the reply input wrapper
+      // But don't close if clicking on the reply button itself (to toggle)
+      if (!target.closest('.roadmap-community-modal-comment-input-wrapper') &&
+          !target.closest('.roadmap-community-modal-reply-btn')) {
+        setShowReplyInputs({})
+      }
+      
+      // Close emoji picker when clicking outside
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(target) &&
+          !target.closest('.roadmap-community-modal-emoji-btn')) {
+        setShowEmojiPicker(null)
       }
     }
 
@@ -153,8 +184,12 @@ export function RoadmapCommunityModal({
       setShowReplyInputs(prev => ({ ...prev, [parentId]: false }))
       
       // Reload comments
-      const updatedComments = await getRoadmapComments(roadmapId)
+      const [updatedComments, updatedCount] = await Promise.all([
+        getRoadmapComments(roadmapId),
+        getRoadmapCommentCount(roadmapId)
+      ])
       setComments(updatedComments)
+      setCommentCount(updatedCount)
     } catch (error) {
       console.error('Error creating reply:', error)
     } finally {
@@ -263,6 +298,26 @@ export function RoadmapCommunityModal({
     }
   }
 
+  // Handle emoji selection
+  const handleEmojiClick = (emojiData: EmojiClickData, type: 'new' | 'reply', id?: number) => {
+    const emoji = emojiData.emoji
+    if (type === 'new') {
+      setNewCommentText(prev => prev + emoji)
+    } else if (id !== undefined) {
+      setReplyTexts(prev => ({ ...prev, [id]: (prev[id] || '') + emoji }))
+    }
+    setShowEmojiPicker(null)
+  }
+
+  // Toggle emoji picker
+  const toggleEmojiPicker = (type: 'new' | 'reply', id?: number) => {
+    if (showEmojiPicker?.type === type && showEmojiPicker?.id === id) {
+      setShowEmojiPicker(null)
+    } else {
+      setShowEmojiPicker({ type, id })
+    }
+  }
+
   // Handle backspace in reply input
   const handleReplyInputKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
@@ -312,8 +367,12 @@ export function RoadmapCommunityModal({
         return newState
       })
       
-      const updatedComments = await getRoadmapComments(roadmapId)
+      const [updatedComments, updatedCount] = await Promise.all([
+        getRoadmapComments(roadmapId),
+        getRoadmapCommentCount(roadmapId)
+      ])
       setComments(updatedComments)
+      setCommentCount(updatedCount)
     } catch (error) {
       console.error('Error updating comment:', error)
     } finally {
@@ -348,8 +407,12 @@ export function RoadmapCommunityModal({
       await deleteComment(nodeKey, roadmapId, deleteConfirmCommentId)
       setDeleteConfirmCommentId(null)
       
-      const updatedComments = await getRoadmapComments(roadmapId)
+      const [updatedComments, updatedCount] = await Promise.all([
+        getRoadmapComments(roadmapId),
+        getRoadmapCommentCount(roadmapId)
+      ])
       setComments(updatedComments)
+      setCommentCount(updatedCount)
     } catch (error) {
       console.error('Error deleting comment:', error)
     } finally {
@@ -419,7 +482,24 @@ export function RoadmapCommunityModal({
           className="roadmap-community-modal-comment-avatar"
           style={{ backgroundColor: commentItem.avatarColor }}
         >
-          {commentItem.authorInitials}
+          {commentItem.avatarUrl ? (
+            <img 
+              src={commentItem.avatarUrl} 
+              alt={commentItem.author}
+              className="roadmap-community-modal-comment-avatar-img"
+              onError={(e) => {
+                // Fallback to initials if image fails to load
+                const target = e.target as HTMLImageElement
+                target.style.display = 'none'
+                const parent = target.parentElement
+                if (parent) {
+                  parent.textContent = commentItem.authorInitials
+                }
+              }}
+            />
+          ) : (
+            commentItem.authorInitials
+          )}
         </div>
         <div className="roadmap-community-modal-comment-content">
           <div className="roadmap-community-modal-comment-header">
@@ -504,7 +584,12 @@ export function RoadmapCommunityModal({
             <div className="roadmap-community-modal-comment-actions-row">
               <button
                 className="roadmap-community-modal-reply-btn"
-                onClick={() => isAuthenticated && handleReplyClick(commentItem.id, commentItem.author)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (isAuthenticated) {
+                    handleReplyClick(commentItem.id, commentItem.author)
+                  }
+                }}
                 disabled={!isAuthenticated}
                 style={{ opacity: !isAuthenticated ? 0.5 : 1, cursor: !isAuthenticated ? 'not-allowed' : 'pointer' }}
               >
@@ -515,26 +600,48 @@ export function RoadmapCommunityModal({
 
           {showReplyInputs[commentItem.id] && !isEditing && (
             <div className="roadmap-community-modal-comment-input-wrapper">
-              <input
-                type="text"
-                placeholder="Reply..."
-                className="roadmap-community-modal-comment-input"
-                value={replyTexts[commentItem.id] || ''}
-                onChange={(e) => {
-                  handleReplyInputChange(e, commentItem.id, commentItem.author)
-                }}
-                onKeyDown={(e) => {
-                  handleReplyInputKeyDown(e, commentItem.id, commentItem.author)
-                }}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleSubmitReply(commentItem.id)
-                  }
-                }}
-                disabled={submitting}
-                autoFocus
-              />
+              <div className="roadmap-community-modal-comment-input-container">
+                <input
+                  type="text"
+                  placeholder="Reply..."
+                  className="roadmap-community-modal-comment-input"
+                  value={replyTexts[commentItem.id] || ''}
+                  onChange={(e) => {
+                    handleReplyInputChange(e, commentItem.id, commentItem.author)
+                  }}
+                  onKeyDown={(e) => {
+                    handleReplyInputKeyDown(e, commentItem.id, commentItem.author)
+                  }}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleSubmitReply(commentItem.id)
+                    }
+                  }}
+                  disabled={submitting}
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  className="roadmap-community-modal-emoji-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleEmojiPicker('reply', commentItem.id)
+                  }}
+                  disabled={submitting}
+                >
+                  😊
+                </button>
+              </div>
+              {showEmojiPicker?.type === 'reply' && showEmojiPicker?.id === commentItem.id && (
+                <div className="roadmap-community-modal-emoji-picker-wrapper" ref={emojiPickerRef}>
+                  <EmojiPicker
+                    onEmojiClick={(emojiData) => handleEmojiClick(emojiData, 'reply', commentItem.id)}
+                    width={350}
+                    height={400}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -574,7 +681,9 @@ export function RoadmapCommunityModal({
         <div className="roadmap-community-modal-content">
           {/* Community Header with Sort */}
           <div className="roadmap-community-modal-community-header">
-            <h3 className="roadmap-community-modal-community-title">Community</h3>
+            <h3 className="roadmap-community-modal-community-title">
+              Community {totalCommentCount > 0 && <span className="roadmap-community-modal-community-count">({totalCommentCount})</span>}
+            </h3>
             <select
               className="roadmap-community-modal-community-sort"
               value={commentSort}
@@ -602,20 +711,44 @@ export function RoadmapCommunityModal({
                 <p>Vui lòng đăng nhập để bình luận</p>
               </div>
             ) : (
-              <input
-                type="text"
-                placeholder="Viết bình luận..."
-                className="roadmap-community-modal-new-comment-input"
-                value={newCommentText}
-                onChange={(e) => setNewCommentText(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleSubmitComment()
-                  }
-                }}
-                disabled={submitting}
-              />
+              <div className="roadmap-community-modal-comment-input-wrapper">
+                <div className="roadmap-community-modal-comment-input-container">
+                  <input
+                    type="text"
+                    placeholder="Viết bình luận..."
+                    className="roadmap-community-modal-new-comment-input"
+                    value={newCommentText}
+                    onChange={(e) => setNewCommentText(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        handleSubmitComment()
+                      }
+                    }}
+                    disabled={submitting}
+                  />
+                  <button
+                    type="button"
+                    className="roadmap-community-modal-emoji-btn"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      toggleEmojiPicker('new')
+                    }}
+                    disabled={submitting}
+                  >
+                    😊
+                  </button>
+                </div>
+                {showEmojiPicker?.type === 'new' && (
+                  <div className="roadmap-community-modal-emoji-picker-wrapper" ref={emojiPickerRef}>
+                    <EmojiPicker
+                      onEmojiClick={(emojiData) => handleEmojiClick(emojiData, 'new')}
+                      width={350}
+                      height={400}
+                    />
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </div>
