@@ -59,23 +59,36 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
     navigate(ROUTES.USER.PROFILE)
   }
 
-  const userMenuItems: MenuProps['items'] = [
-    {
-      key: 'profile',
-      label: 'Profile',
-      icon: <ProfileOutlined />,
-      onClick: handleProfileClick,
-    },
-    {
-      type: 'divider',
-    },
-    {
-      key: 'logout',
-      label: 'Logout',
-      icon: <LogoutOutlined />,
-      onClick: handleLogout,
-    },
-  ]
+  const handleLoginClick = (): void => {
+    navigate(ROUTES.LOGIN)
+  }
+
+  const userMenuItems: MenuProps['items'] = user
+    ? [
+        {
+          key: 'profile',
+          label: 'Profile',
+          icon: <ProfileOutlined />,
+          onClick: handleProfileClick,
+        },
+        {
+          type: 'divider',
+        },
+        {
+          key: 'logout',
+          label: 'Logout',
+          icon: <LogoutOutlined />,
+          onClick: handleLogout,
+        },
+      ]
+    : [
+        {
+          key: 'login',
+          label: 'Login',
+          icon: <UserOutlined />,
+          onClick: handleLoginClick,
+        },
+      ]
 
   const navItems = [
     {
@@ -111,18 +124,24 @@ function UserLayout({ children }: UserLayoutProps): React.ReactElement {
           onClick={handleNavClick}
           className="user-layout-nav"
         />
-        <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-          <Space className="user-layout-avatar" style={{ cursor: 'pointer' }}>
-            <Avatar
-              src={normalizeImageUrl(user?.avatarUrl)}
-              icon={!user?.avatarUrl ? <UserOutlined /> : undefined}
-            >
-              {!user?.avatarUrl && user?.firstName
-                ? `${user.firstName[0]}${user.lastName ? user.lastName[0] : ''}`.trim().toUpperCase()
-                : null}
-            </Avatar>
+        {user ? (
+          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
+            <Space className="user-layout-avatar" style={{ cursor: 'pointer' }}>
+              <Avatar
+                src={normalizeImageUrl(user?.avatarUrl)}
+                icon={!user?.avatarUrl ? <UserOutlined /> : undefined}
+              >
+                {!user?.avatarUrl && user?.firstName
+                  ? `${user.firstName[0]}${user.lastName ? user.lastName[0] : ''}`.trim().toUpperCase()
+                  : null}
+              </Avatar>
+            </Space>
+          </Dropdown>
+        ) : (
+          <Space className="user-layout-avatar" style={{ cursor: 'pointer' }} onClick={handleLoginClick}>
+            <Text>Login</Text>
           </Space>
-        </Dropdown>
+        )}
       </Header>
       <Content className="user-layout-content">{children}</Content>
     </Layout>

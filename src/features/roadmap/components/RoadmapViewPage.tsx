@@ -83,6 +83,23 @@ export default function RoadmapViewPage(): React.ReactElement {
         setRoadmapName(response.data.name)
         setRoadmapDescription(response.data.description || '')
       } catch (err) {
+        // Handle 401 gracefully for public access
+        const isUnauthorized = 
+          (err as any)?.response?.status === 401 ||
+          (err as any)?.status === 401
+        
+        // Check if user is not authenticated
+        const { getStorageItem } = await import('@/shared/utils')
+        const { STORAGE_KEYS } = await import('@/shared/constants')
+        const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
+        
+        if (isUnauthorized && !token) {
+          // Public access - don't show error, just set flowModel to null
+          // This will show "Nội dung hiện đang phát triển" message
+          setFlowModel(null)
+          return
+        }
+        
         const errorMessage =
           err instanceof Error ? err.message : ROADMAP_MESSAGES.LOAD_FAILED
         handleError(err, errorMessage)

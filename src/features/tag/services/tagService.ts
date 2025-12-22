@@ -4,7 +4,8 @@
  */
 
 import { get } from '@/services/api'
-import { API_ENDPOINTS } from '@/shared/constants'
+import { API_ENDPOINTS, STORAGE_KEYS } from '@/shared/constants'
+import { getStorageItem } from '@/shared/utils'
 import type { ApiResponse } from '@/shared/utils/http'
 import type { Tag, TagListResponse, TagFilters } from '../types'
 
@@ -25,7 +26,28 @@ export async function getTags(filters?: TagFilters): Promise<TagListResponse> {
     params.per_page = filters.per_page
   }
 
-  const response = await get<TagListResponse>(API_ENDPOINTS.TAG.LIST, params)
+  // Check if user is authenticated, if not use skipAuth for public access
+  const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
+  const response = await get<TagListResponse>(
+    API_ENDPOINTS.TAG.LIST, 
+    params,
+    { skipAuth: !token }
+  )
+  
+  // Handle null response (401 when skipAuth is true)
+  if (!response) {
+    return {
+      success: false,
+      data: null,
+      error: {
+        status: 401,
+        code: 'UNAUTHORIZED',
+        message: 'Please log in to view tags',
+      },
+      meta: null,
+    }
+  }
+  
   return response
 }
 

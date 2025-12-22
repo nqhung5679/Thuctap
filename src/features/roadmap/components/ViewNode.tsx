@@ -137,7 +137,7 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
         border: borderStyleString,
         boxShadow: shadowStyleString,
       }}
-      >
+    >
       {/* Handles hidden but present for edges to connect */}
       <Handle type="target" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
       <Handle type="source" position={Position.Top} id="top" style={getHandleStyle(Position.Top)} />
@@ -147,7 +147,7 @@ export const ViewNode = memo(function ViewNode(props: NodeProps<RFNode>) {
       <Handle type="source" position={Position.Bottom} id="bottom" style={getHandleStyle(Position.Bottom)} />
       <Handle type="target" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
       <Handle type="source" position={Position.Left} id="left" style={getHandleStyle(Position.Left)} />
-      
+
       <div className="view-node-content">
         {hasIcon && IconComponent && (
           <div className="view-node-icon" title={iconName || ''}>

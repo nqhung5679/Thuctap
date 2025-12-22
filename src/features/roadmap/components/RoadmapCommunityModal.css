@@ -70,6 +70,46 @@
   gap: 24px;
 }
 
+/* Community Header with Sort */
+.roadmap-community-modal-community-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.roadmap-community-modal-community-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+}
+
+.roadmap-community-modal-community-sort {
+  padding: 6px 32px 6px 12px;
+  border: none;
+  background-color: transparent;
+  color: #374151;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  outline: none;
+}
+
+.roadmap-community-modal-community-sort:focus {
+  border: none;
+  outline: none;
+}
+
+.roadmap-community-modal-community-sort option {
+  border: none;
+  background-color: #ffffff;
+}
+
 .roadmap-community-modal-loading,
 .roadmap-community-modal-empty {
   text-align: center;
@@ -309,6 +349,19 @@
 }
 
 /* New Comment Input */
+.roadmap-community-modal-comment-login-prompt {
+  padding: 12px 16px;
+  background-color: #f5f5f5;
+  border-radius: 8px;
+  text-align: center;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.roadmap-community-modal-comment-login-prompt p {
+  margin: 0;
+}
+
 .roadmap-community-modal-new-comment {
   margin-top: auto;
   padding-top: 20px;
@@ -323,6 +376,8 @@
   font-size: 0.95rem;
   outline: none;
   transition: border-color 0.2s;
+  background-color: #ffffff;
+  color: #212529;
 }
 
 .roadmap-community-modal-new-comment-input:focus {

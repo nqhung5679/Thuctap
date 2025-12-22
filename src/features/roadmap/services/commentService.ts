@@ -237,6 +237,12 @@ export async function getComments(
   roadmapId: number
 ): Promise<Comment[]> {
   try {
+    // Check if user is authenticated for public access
+    const { getStorageItem } = await import('@/shared/utils')
+    const { STORAGE_KEYS } = await import('@/shared/constants')
+    const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
+    const skipAuth = !token
+    
     // Get nodeId from nodeKey
     const nodeId = await getNodeIdFromNodeKey(roadmapId, nodeKey)
     
@@ -306,7 +312,7 @@ export async function getComments(
       
       // Fallback to roadmap-level comments
       // Note: Node-specific comments won't be shown until backend provides a way to query by nodeKey
-      const backendComments = await getCommentsApi('ROADMAP', roadmapId, 'NEWEST', 0, 100)
+      const backendComments = await getCommentsApi('ROADMAP', roadmapId, 'NEWEST', 0, 100, skipAuth)
       const processedComments = processNestedComments(backendComments, nodeKey, roadmapId)
       
       // Cache the comments (even if they're roadmap-level, they might include node comments)
@@ -323,7 +329,7 @@ export async function getComments(
     // Note: Backend's CommentMapper sets replies to empty ArrayList,
     // so we only get root comments without nested replies
     // We'll process what we get - if backend starts returning nested structure, it will work
-    const backendRootComments = await getCommentsApi('NODE', nodeId, 'NEWEST', 0, 1000)
+    const backendRootComments = await getCommentsApi('NODE', nodeId, 'NEWEST', 0, 1000, skipAuth)
     
     // Process comments - if backend has nested replies, they'll be included
     const processedComments = processNestedComments(backendRootComments, nodeKey, roadmapId)
@@ -438,17 +444,27 @@ function processNestedComments(
  */
 export async function getRoadmapComments(roadmapId: number): Promise<Array<Comment & { nodeKey?: string; nodeName?: string }>> {
   try {
+    // Check if user is authenticated for public access
+    const { getStorageItem } = await import('@/shared/utils')
+    const { STORAGE_KEYS } = await import('@/shared/constants')
+    const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
+    const skipAuth = !token
+    
     // Get all comments from all nodes in the roadmap
     const { get } = await import('@/services/api')
     const { API_ENDPOINTS } = await import('@/shared/constants')
     const { unwrapApiResponse } = await import('@/shared/utils/http')
     
     // Get builder data to get all nodes
-    const builderResponse = await get<any>(API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', roadmapId.toString()))
+    const builderResponse = await get<any>(
+      API_ENDPOINTS.ROADMAP.BUILDER.GET.replace(':id', roadmapId.toString()),
+      undefined,
+      { skipAuth }
+    )
     const builderData = unwrapApiResponse(builderResponse)
     
     // Get roadmap-level comments
-    const roadmapComments = await getCommentsApi('ROADMAP', roadmapId, 'NEWEST', 0, 1000)
+    const roadmapComments = await getCommentsApi('ROADMAP', roadmapId, 'NEWEST', 0, 1000, skipAuth)
     
     // Get comments from all nodes
     const allNodeComments: Array<{ comment: BackendCommentResponse; nodeKey: string; nodeName: string }> = []
@@ -473,19 +489,89 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
           
           if (nodeId) {
             // Get comments for this node
-            const nodeComments = await getCommentsApi('NODE', nodeId, 'NEWEST', 0, 1000)
+            const nodeComments = await getCommentsApi('NODE', nodeId, 'NEWEST', 0, 1000, skipAuth)
             console.log(`getRoadmapComments - node ${nodeKey} comments:`, nodeComments.length)
             
-            return nodeComments.map(comment => ({ comment, nodeKey, nodeName }))
+            // Also get cached comments to include replies that might not be in server response
+            const cacheKey = `${roadmapId}_${nodeKey}`
+            const cachedComments = commentsCache.get(cacheKey) || []
+            
+            // Flatten cached comments to get all replies with parentId preserved
+            const flattenCachedComments = (comments: Comment[], parentId?: number): Array<{ comment: BackendCommentResponse; parentId?: number }> => {
+              const result: Array<{ comment: BackendCommentResponse; parentId?: number }> = []
+              comments.forEach(c => {
+                // Convert cached comment to backend format
+                const backendComment: BackendCommentResponse = {
+                  id: c.id,
+                  content: c.content,
+                  status: 'ACTIVE',
+                  created_at: c.createdAt,
+                  updated_at: c.createdAt,
+                  user: {
+                    id: c.userId || 0,
+                    name: c.author,
+                  },
+                  replies: [],
+                }
+                result.push({ comment: backendComment, parentId: c.parentId || parentId })
+                
+                // Recursively flatten nested replies
+                if (c.replies && c.replies.length > 0) {
+                  result.push(...flattenCachedComments(c.replies, c.id))
+                }
+              })
+              return result
+            }
+            
+            const allCachedComments = flattenCachedComments(cachedComments)
+            
+            // Merge: use server comments for root comments, but include cached replies
+            const serverCommentIds = new Set(nodeComments.map(c => c.id))
+            const cachedReplies = allCachedComments.filter(({ comment }) => 
+              comment.id && (comment.id in serverCommentIds === false) // Include if not in server response
+            )
+            
+            // Combine server comments and cached replies
+            const serverCommentsWithParent = nodeComments.map(comment => ({ comment, parentId: undefined }))
+            const allCommentsForNode = [...serverCommentsWithParent, ...cachedReplies]
+            
+            return allCommentsForNode.map(({ comment, parentId }) => ({ comment, nodeKey, nodeName, parentId }))
           } else {
             // If nodeId not found, try to get comments from cache
             const cacheKey = `${roadmapId}_${nodeKey}`
             const cachedComments = commentsCache.get(cacheKey)
             if (cachedComments && cachedComments.length > 0) {
               console.log(`getRoadmapComments - using cached comments for node ${nodeKey}:`, cachedComments.length)
-              // Convert cached comments to backend format (we'll need to map them)
-              // For now, return empty and rely on cache being included in the final merge
-              return []
+              // Flatten cached comments to get all replies with parentId preserved
+              const flattenCachedComments = (comments: Comment[], parentId?: number): Array<{ comment: BackendCommentResponse; parentId?: number }> => {
+                const result: Array<{ comment: BackendCommentResponse; parentId?: number }> = []
+                comments.forEach(c => {
+                  // Convert cached comment to backend format
+                  const backendComment: BackendCommentResponse = {
+                    id: c.id,
+                    content: c.content,
+                    status: 'ACTIVE',
+                    created_at: c.createdAt,
+                    updated_at: c.createdAt,
+                    user: {
+                      id: c.userId || 0,
+                      name: c.author,
+                    },
+                    replies: [],
+                  }
+                  result.push({ comment: backendComment, parentId: c.parentId || parentId })
+                  
+                  // Recursively flatten nested replies
+                  if (c.replies && c.replies.length > 0) {
+                    result.push(...flattenCachedComments(c.replies, c.id))
+                  }
+                })
+                return result
+              }
+              
+              const allCachedComments = flattenCachedComments(cachedComments)
+              
+              return allCachedComments.map(({ comment, parentId }) => ({ comment, nodeKey, nodeName, parentId }))
             }
           }
         } catch (error) {
@@ -526,8 +612,9 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
     }
     
     // Combine roadmap comments and node comments
-    const allBackendComments: Array<{ comment: BackendCommentResponse; nodeKey?: string; nodeName?: string }> = [
-      ...roadmapComments.map(comment => ({ comment, nodeKey: undefined, nodeName: undefined })),
+    // allNodeComments now includes parentId information
+    const allBackendComments: Array<{ comment: BackendCommentResponse; nodeKey?: string; nodeName?: string; parentId?: number }> = [
+      ...roadmapComments.map(comment => ({ comment, nodeKey: undefined, nodeName: undefined, parentId: undefined })),
       ...allNodeComments
     ]
     
@@ -536,12 +623,53 @@ export async function getRoadmapComments(roadmapId: number): Promise<Array<Comme
     console.log('getRoadmapComments - cachedCommentsWithNodeInfo:', cachedCommentsWithNodeInfo.length)
     
     // Map to frontend format with nodeKey and nodeName
-    const mappedComments = allBackendComments.map(({ comment, nodeKey, nodeName }) => {
-      const mapped = mapBackendCommentToFrontend(comment, nodeKey, roadmapId, undefined)
+    // Use mapBackendCommentToFrontend which already handles nested replies correctly
+    // But we need to flatten to get all comments with parentId for buildReplies
+    const flattenAllCommentsWithParent = (
+      comments: BackendCommentResponse[], 
+      parentId?: number,
+      nodeKey?: string,
+      nodeName?: string
+    ): Array<{ comment: BackendCommentResponse; nodeKey?: string; nodeName?: string; parentId?: number }> => {
+      const result: Array<{ comment: BackendCommentResponse; nodeKey?: string; nodeName?: string; parentId?: number }> = []
+      comments.forEach(comment => {
+        result.push({ comment, nodeKey, nodeName, parentId })
+        // Recursively flatten nested replies
+        if (comment.replies && comment.replies.length > 0) {
+          result.push(...flattenAllCommentsWithParent(comment.replies, comment.id, nodeKey, nodeName))
+        }
+      })
+      return result
+    }
+    
+    // Flatten all comments to get parentId relationships for buildReplies
+    const flattenedComments: Array<{ comment: BackendCommentResponse; nodeKey?: string; nodeName?: string; parentId?: number }> = []
+    allBackendComments.forEach(({ comment, nodeKey, nodeName, parentId }) => {
+      // Use parentId from allBackendComments if available, otherwise use undefined
+      flattenedComments.push({ comment, nodeKey, nodeName, parentId })
+      // Flatten nested replies with correct parentId
+      if (comment.replies && comment.replies.length > 0) {
+        const nestedReplies = flattenAllCommentsWithParent(comment.replies, comment.id, nodeKey, nodeName)
+        flattenedComments.push(...nestedReplies)
+      }
+    })
+    
+    // Map all flattened comments with correct parentId
+    const mappedComments = flattenedComments.map(({ comment, nodeKey, nodeName, parentId }) => {
+      // Map without nested replies (we'll build them using buildReplies)
+      const authorName = comment.user?.name || 'Unknown'
       return {
-        ...mapped,
+        id: comment.id,
+        author: authorName,
+        authorInitials: getInitials(authorName),
+        avatarColor: getAvatarColor(authorName),
+        content: comment.content,
+        timeAgo: formatRelativeTime(comment.created_at),
+        createdAt: comment.created_at,
+        parentId, // Set parentId correctly
         nodeKey,
-        nodeName,
+        roadmapId,
+        userId: comment.user?.id,
       }
     })
     

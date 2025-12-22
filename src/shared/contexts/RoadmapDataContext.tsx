@@ -109,10 +109,42 @@ export function RoadmapDataProvider({
             error: null,
           })
         } else {
-          const errorMessage =
-            response.error?.status === 401
-              ? 'Please log in to view roadmaps'
-              : response.error?.message || 'Failed to load roadmaps'
+          // Handle 401 gracefully for public access - don't show error
+          const isUnauthorized = response.error?.status === 401
+          if (isUnauthorized) {
+            // Public access - silently return empty data
+            setRoadmapsCache({
+              data: [],
+              timestamp: Date.now(),
+              loading: false,
+              error: null,
+            })
+          } else {
+            const errorMessage = response.error?.message || 'Failed to load roadmaps'
+            setRoadmapsCache((prev) => ({
+              data: prev?.data || [],
+              timestamp: prev?.timestamp || 0,
+              loading: false,
+              error: errorMessage,
+            }))
+          }
+        }
+      } catch (err: unknown) {
+        // Handle 401 gracefully for public access - don't show error, just return empty array
+        const isUnauthorized =
+          (err as { status?: number })?.status === 401 ||
+          (err as { response?: { status?: number } })?.response?.status === 401
+        
+        if (isUnauthorized) {
+          // Public access - silently return empty data instead of showing error
+          setRoadmapsCache({
+            data: [],
+            timestamp: Date.now(),
+            loading: false,
+            error: null,
+          })
+        } else {
+          const errorMessage = (err as Error)?.message || 'Failed to load roadmaps'
           setRoadmapsCache((prev) => ({
             data: prev?.data || [],
             timestamp: prev?.timestamp || 0,
@@ -120,18 +152,6 @@ export function RoadmapDataProvider({
             error: errorMessage,
           }))
         }
-      } catch (err: unknown) {
-        const errorMessage =
-          (err as { status?: number })?.status === 401 ||
-          (err as { response?: { status?: number } })?.response?.status === 401
-            ? 'Please log in to view roadmaps'
-            : (err as Error)?.message || 'Failed to load roadmaps'
-        setRoadmapsCache((prev) => ({
-          data: prev?.data || [],
-          timestamp: prev?.timestamp || 0,
-          loading: false,
-          error: errorMessage,
-        }))
       } finally {
         roadmapsLoadingRef.current = false
       }
@@ -173,13 +193,28 @@ export function RoadmapDataProvider({
           error: null,
         })
       } catch (err) {
-        console.error('Error loading categories:', err)
-        setCategoriesCache((prev) => ({
-          data: prev?.data || [],
-          timestamp: prev?.timestamp || 0,
-          loading: false,
-          error: 'Failed to load categories',
-        }))
+        // Handle 401 gracefully for public access
+        const isUnauthorized =
+          (err as { status?: number })?.status === 401 ||
+          (err as { response?: { status?: number } })?.response?.status === 401
+        
+        if (isUnauthorized) {
+          // Public access - silently return empty data
+          setCategoriesCache({
+            data: [],
+            timestamp: Date.now(),
+            loading: false,
+            error: null,
+          })
+        } else {
+          console.error('Error loading categories:', err)
+          setCategoriesCache((prev) => ({
+            data: prev?.data || [],
+            timestamp: prev?.timestamp || 0,
+            loading: false,
+            error: 'Failed to load categories',
+          }))
+        }
       } finally {
         categoriesLoadingRef.current = false
       }
@@ -222,7 +257,42 @@ export function RoadmapDataProvider({
             error: null,
           })
         } else {
-          console.error('Failed to fetch tags:', tagsResponse.error)
+          // Handle 401 gracefully for public access
+          const isUnauthorized = tagsResponse.error?.status === 401
+          if (isUnauthorized) {
+            // Public access - silently return empty data
+            setTagsCache({
+              data: [],
+              timestamp: Date.now(),
+              loading: false,
+              error: null,
+            })
+          } else {
+            console.error('Failed to fetch tags:', tagsResponse.error)
+            setTagsCache((prev) => ({
+              data: prev?.data || [],
+              timestamp: prev?.timestamp || 0,
+              loading: false,
+              error: 'Failed to load tags',
+            }))
+          }
+        }
+      } catch (err) {
+        // Handle 401 gracefully for public access
+        const isUnauthorized =
+          (err as { status?: number })?.status === 401 ||
+          (err as { response?: { status?: number } })?.response?.status === 401
+        
+        if (isUnauthorized) {
+          // Public access - silently return empty data
+          setTagsCache({
+            data: [],
+            timestamp: Date.now(),
+            loading: false,
+            error: null,
+          })
+        } else {
+          console.error('Error loading tags:', err)
           setTagsCache((prev) => ({
             data: prev?.data || [],
             timestamp: prev?.timestamp || 0,
@@ -230,14 +300,6 @@ export function RoadmapDataProvider({
             error: 'Failed to load tags',
           }))
         }
-      } catch (err) {
-        console.error('Error loading tags:', err)
-        setTagsCache((prev) => ({
-          data: prev?.data || [],
-          timestamp: prev?.timestamp || 0,
-          loading: false,
-          error: 'Failed to load tags',
-        }))
       } finally {
         tagsLoadingRef.current = false
       }

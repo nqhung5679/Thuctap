@@ -6,15 +6,17 @@ export const getBaseURL = (): string => API_ENDPOINTS.BASE_URL
 
 type ApiOptions = RequestInit & { skipAuth?: boolean }
 
-const buildHeaders = (extra: Record<string, string> = {}): HeadersInit => {
+const buildHeaders = (extra: Record<string, string> = {}, skipAuth = false): HeadersInit => {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
     ...extra,
   }
-  const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
-  const tokenType = getStorageItem<string>(STORAGE_KEYS.TOKEN_TYPE) || 'Bearer'
-  if (token) headers.Authorization = `${tokenType} ${token}`
+  if (!skipAuth) {
+    const token = getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN)
+    const tokenType = getStorageItem<string>(STORAGE_KEYS.TOKEN_TYPE) || 'Bearer'
+    if (token) headers.Authorization = `${tokenType} ${token}`
+  }
   return headers
 }
 
@@ -26,7 +28,7 @@ export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOpti
     method: 'GET',
     credentials: 'omit',
     ...rest,
-    headers: buildHeaders((headers as Record<string, string>) || {}),
+    headers: buildHeaders((headers as Record<string, string>) || {}, skipAuth),
   }
 
   if (body != null) {
@@ -44,11 +46,19 @@ export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOpti
 
     // 2. Xử lý trường hợp lỗi (4xx, 5xx)
     
-    // Xử lý Logout nếu 401
-    if (response.status === HTTP_STATUS.UNAUTHORIZED && !skipAuth) {
-      removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-      removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-      removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+    // Xử lý 401: Nếu skipAuth, không throw error (cho public access)
+    // Nếu không skipAuth, xóa tokens và throw error
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      if (skipAuth) {
+        // Public access - trả về null thay vì throw error
+        // Không log error vào console để tránh spam
+        return null as T
+      } else {
+        // Authenticated access - xóa tokens
+        removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+        removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+        removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+      }
     }
 
     // --- FIX QUAN TRỌNG ---
@@ -79,7 +89,11 @@ export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOpti
   }
 }
 
-export const get = async <T = unknown>(endpoint: string, params?: Record<string, string | number | boolean | undefined | null>): Promise<T> => {
+export const get = async <T = unknown>(
+  endpoint: string, 
+  params?: Record<string, string | number | boolean | undefined | null>,
+  options?: ApiOptions
+): Promise<T> => {
   let ep = endpoint
   if (params && typeof params === 'object') {
     const url = new URL(joinURL(getBaseURL(), endpoint))
@@ -88,7 +102,7 @@ export const get = async <T = unknown>(endpoint: string, params?: Record<string,
     })
     ep = url.toString()
   }
-  return apiRequest<T>(ep, { method: 'GET' })
+  return apiRequest<T>(ep, { method: 'GET', ...options })
 }
 
 export const post = async <T = unknown>(endpoint: string, data?: unknown): Promise<T> => {

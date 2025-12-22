@@ -40,9 +40,11 @@ export async function getCommentsApi(
   targetId: number,
   sort: 'NEWEST' | 'OLDEST' | 'POPULAR' = 'NEWEST',
   page: number = 0,
-  size: number = 100
+  size: number = 100,
+  skipAuth: boolean = false
 ): Promise<BackendCommentResponse[]> {
   try {
+    const { get } = await import('@/services/api')
     const response = await get<ApiResponse<BackendCommentPageResponse>>(
       API_ENDPOINTS.COMMENT.BASE,
       {
@@ -51,12 +53,23 @@ export async function getCommentsApi(
         sort,
         page,
         size,
-      }
+      },
+      { skipAuth }
     )
+
+    // Handle null response (401 when skipAuth is true)
+    if (!response) {
+      return []
+    }
 
     const unwrapped = unwrapApiResponse(response)
     return unwrapped?.content || []
   } catch (error) {
+    // For public access, return empty array instead of throwing
+    if (skipAuth) {
+      console.warn('Error fetching comments (public access):', error)
+      return []
+    }
     console.error('Error fetching comments:', error)
     throw error
   }

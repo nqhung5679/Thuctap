@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { getRoadmapComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
+import { STORAGE_KEYS } from '@/shared/constants'
+import { getStorageItem } from '@/shared/utils'
 import './RoadmapCommunityModal.css'
 
 interface RoadmapCommunityModalProps {
@@ -13,6 +15,7 @@ export function RoadmapCommunityModal({
 }: RoadmapCommunityModalProps) {
   const [comments, setComments] = useState<Array<Comment & { nodeKey?: string; nodeName?: string }>>([])
   const [loadingComments, setLoadingComments] = useState(false)
+  const [commentSort, setCommentSort] = useState<'NEW' | 'RELEVANT'>('NEW')
   const [newCommentText, setNewCommentText] = useState('')
   const [replyTexts, setReplyTexts] = useState<Record<number, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -20,6 +23,43 @@ export function RoadmapCommunityModal({
   const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
   const [showReplyInputs, setShowReplyInputs] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
+  
+  // Check if user is authenticated
+  const isAuthenticated = Boolean(getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN))
+
+  // Sort comments based on selected sort option
+  const sortedComments = useMemo(() => {
+    if (commentSort === 'NEW') {
+      // Sort by createdAt descending (newest first)
+      return [...comments].sort((a, b) => {
+        const dateA = new Date(a.createdAt).getTime()
+        const dateB = new Date(b.createdAt).getTime()
+        return dateB - dateA
+      })
+    } else {
+      // RELEVANT: Sort by number of replies (most replies first)
+      const countReplies = (comment: Comment & { nodeKey?: string; nodeName?: string }): number => {
+        if (!comment.replies || comment.replies.length === 0) {
+          return 0
+        }
+        return comment.replies.length + comment.replies.reduce((sum, reply) => {
+          return sum + countReplies(reply as Comment & { nodeKey?: string; nodeName?: string })
+        }, 0)
+      }
+      
+      return [...comments].sort((a, b) => {
+        const repliesA = countReplies(a)
+        const repliesB = countReplies(b)
+        // If same number of replies, sort by newest
+        if (repliesB === repliesA) {
+          const dateA = new Date(a.createdAt).getTime()
+          const dateB = new Date(b.createdAt).getTime()
+          return dateB - dateA
+        }
+        return repliesB - repliesA
+      })
+    }
+  }, [comments, commentSort])
 
   // Load comments when modal opens
   useEffect(() => {
@@ -464,7 +504,9 @@ export function RoadmapCommunityModal({
             <div className="roadmap-community-modal-comment-actions-row">
               <button
                 className="roadmap-community-modal-reply-btn"
-                onClick={() => handleReplyClick(commentItem.id, commentItem.author)}
+                onClick={() => isAuthenticated && handleReplyClick(commentItem.id, commentItem.author)}
+                disabled={!isAuthenticated}
+                style={{ opacity: !isAuthenticated ? 0.5 : 1, cursor: !isAuthenticated ? 'not-allowed' : 'pointer' }}
               >
                 Trả lời
               </button>
@@ -530,32 +572,51 @@ export function RoadmapCommunityModal({
         </div>
 
         <div className="roadmap-community-modal-content">
+          {/* Community Header with Sort */}
+          <div className="roadmap-community-modal-community-header">
+            <h3 className="roadmap-community-modal-community-title">Community</h3>
+            <select
+              className="roadmap-community-modal-community-sort"
+              value={commentSort}
+              onChange={(e) => setCommentSort(e.target.value as 'NEW' | 'RELEVANT')}
+            >
+              <option value="NEW">New</option>
+              <option value="RELEVANT">Relevant</option>
+            </select>
+          </div>
+
           {loadingComments ? (
             <div className="roadmap-community-modal-loading">Đang tải...</div>
-          ) : comments.length === 0 ? (
+          ) : sortedComments.length === 0 ? (
             <div className="roadmap-community-modal-empty">Chưa có bình luận nào</div>
           ) : (
             <div className="roadmap-community-modal-comments">
-              {comments.map(comment => renderCommentItem(comment))}
+              {sortedComments.map(comment => renderCommentItem(comment))}
             </div>
           )}
 
           {/* New Comment Input */}
           <div className="roadmap-community-modal-new-comment">
-            <input
-              type="text"
-              placeholder="Viết bình luận..."
-              className="roadmap-community-modal-new-comment-input"
-              value={newCommentText}
-              onChange={(e) => setNewCommentText(e.target.value)}
-              onKeyPress={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  handleSubmitComment()
-                }
-              }}
-              disabled={submitting}
-            />
+            {!isAuthenticated ? (
+              <div className="roadmap-community-modal-comment-login-prompt">
+                <p>Vui lòng đăng nhập để bình luận</p>
+              </div>
+            ) : (
+              <input
+                type="text"
+                placeholder="Viết bình luận..."
+                className="roadmap-community-modal-new-comment-input"
+                value={newCommentText}
+                onChange={(e) => setNewCommentText(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSubmitComment()
+                  }
+                }}
+                disabled={submitting}
+              />
+            )}
           </div>
         </div>
       </div>

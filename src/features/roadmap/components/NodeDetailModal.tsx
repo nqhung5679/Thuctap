@@ -10,6 +10,8 @@ import { mapApiResponseToAssessmentInfo } from '../services/assessmentService'
 import type { AssessmentOverviewApiData } from '../types'
 import { AssessmentOverviewModal } from './AssessmentOverviewModal'
 import { getComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
+import { STORAGE_KEYS } from '@/shared/constants'
+import { getStorageItem } from '@/shared/utils'
 import './NodeDetailModal.css'
 
 
@@ -38,6 +40,9 @@ export function NodeDetailModal({
   const [editingComments, setEditingComments] = useState<Record<number, string>>({})
   const [showCommentMenus, setShowCommentMenus] = useState<Record<number, boolean>>({})
   const [deleteConfirmCommentId, setDeleteConfirmCommentId] = useState<number | null>(null)
+
+  // Check if user is authenticated
+  const isAuthenticated = Boolean(getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN))
 
   // Sort comments based on selected sort option
   const sortedComments = React.useMemo(() => {
@@ -924,7 +929,7 @@ export function NodeDetailModal({
                       <div className="node-detail-modal-comment-header">
                         <span className="node-detail-modal-comment-author">{comment.author}</span>
                         <span className="node-detail-modal-comment-time">{comment.timeAgo}</span>
-                        {isCurrentUserComment(comment) && editingComments[comment.id] === undefined && (
+                        {isAuthenticated && isCurrentUserComment(comment) && editingComments[comment.id] === undefined && (
                           <div className="node-detail-modal-comment-menu-container">
                             <button
                               className="node-detail-modal-comment-menu-btn"
@@ -1017,7 +1022,9 @@ export function NodeDetailModal({
                         <div className="node-detail-modal-comment-actions-row">
                           <button
                             className="node-detail-modal-reply-btn"
-                            onClick={() => handleReplyClick(comment.id, comment.author)}
+                            onClick={() => isAuthenticated && handleReplyClick(comment.id, comment.author)}
+                            disabled={!isAuthenticated}
+                            style={{ opacity: !isAuthenticated ? 0.5 : 1, cursor: !isAuthenticated ? 'not-allowed' : 'pointer' }}
                           >
                             Trả lời
                           </button>
@@ -1071,20 +1078,26 @@ export function NodeDetailModal({
 
             {/* Comment Input */}
             <div className="node-detail-modal-comment-input-wrapper">
-              <input
-                type="text"
-                placeholder="Viết bình luận..."
-                className="node-detail-modal-comment-input"
-                value={newCommentText}
-                onChange={(e) => setNewCommentText(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleSubmitComment()
-                  }
-                }}
-                disabled={submitting}
-              />
+              {!isAuthenticated ? (
+                <div className="node-detail-modal-comment-login-prompt">
+                  <p>Vui lòng đăng nhập để bình luận</p>
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  placeholder="Viết bình luận..."
+                  className="node-detail-modal-comment-input"
+                  value={newCommentText}
+                  onChange={(e) => setNewCommentText(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleSubmitComment()
+                    }
+                  }}
+                  disabled={submitting}
+                />
+              )}
             </div>
           </div>
         </div>

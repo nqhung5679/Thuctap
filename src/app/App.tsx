@@ -53,15 +53,13 @@ export default function App(): React.ReactElement {
         <Route path={ROUTES.REGISTER} element={<AuthPage />} />
         <Route path={ROUTES.FORGOT_PASSWORD} element={<AuthPage />} />
 
-        {/* Protected routes */}
+        {/* Public routes - Roadmap List and View */}
         <Route
           path={ROUTES.USER.DASHBOARD}
           element={
-            <ProtectedRoute>
-              <UserLayout>
-                <Dashboard />
-              </UserLayout>
-            </ProtectedRoute>
+            <UserLayout>
+              <Dashboard />
+            </UserLayout>
           }
         />
         <Route
@@ -87,13 +85,13 @@ export default function App(): React.ReactElement {
         <Route
           path={ROUTES.USER.ROADMAP_VIEW}
           element={
-            <ProtectedRoute>
-              <UserLayout>
-                <RoadmapViewPage />
-              </UserLayout>
-            </ProtectedRoute>
+            <UserLayout>
+              <RoadmapViewPage />
+            </UserLayout>
           }
         />
+        
+        {/* Protected routes */}
         <Route
           path={ROUTES.USER.TAGS}
           element={
