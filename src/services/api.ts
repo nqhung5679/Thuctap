@@ -46,18 +46,63 @@ export const apiRequest = async <T = unknown>(endpoint: string, options: ApiOpti
 
     // 2. Xử lý trường hợp lỗi (4xx, 5xx)
     
-    // Xử lý 401: Nếu skipAuth, không throw error (cho public access)
-    // Nếu không skipAuth, xóa tokens và throw error
+    // Xử lý 401: Nếu skipAuth hoặc không có token, trả về null (cho public access)
+    // Nếu có token nhưng bị 401, xóa token và retry với skipAuth = true
     if (response.status === HTTP_STATUS.UNAUTHORIZED) {
       if (skipAuth) {
         // Public access - trả về null thay vì throw error
-        // Không log error vào console để tránh spam
+        // Backend đã cho phép public access, nhưng vẫn có thể trả về 401
+        // Frontend sẽ xử lý gracefully bằng cách trả về null
         return null as T
       } else {
-        // Authenticated access - xóa tokens
-        removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
-        removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
-        removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+        // Kiểm tra xem có token không
+        const hadToken = Boolean(getStorageItem<string>(STORAGE_KEYS.ACCESS_TOKEN))
+        
+        if (hadToken) {
+          // Có token nhưng bị 401 (token hết hạn hoặc không hợp lệ)
+          // Xóa token và retry với skipAuth = true để thử public access
+          removeStorageItem(STORAGE_KEYS.ACCESS_TOKEN)
+          removeStorageItem(STORAGE_KEYS.REFRESH_TOKEN)
+          removeStorageItem(STORAGE_KEYS.EXPIRES_AT)
+          
+          // Retry với skipAuth = true để thử public access
+          const retryInit: RequestInit = {
+            ...init,
+            headers: buildHeaders((headers as Record<string, string>) || {}, true),
+          }
+          const retryResponse = await fetch(url, retryInit)
+          
+          if (isSuccessResponse(retryResponse)) {
+            if (retryResponse.status === HTTP_STATUS.NO_CONTENT) return null as T
+            return (await parseJSON<T>(retryResponse)) as T
+          }
+          
+          // Nếu retry vẫn 401, trả về null cho public access
+          if (retryResponse.status === HTTP_STATUS.UNAUTHORIZED) {
+            return null as T
+          }
+          
+          // Nếu retry có lỗi khác, xử lý như bình thường
+          let retryErrorData = null
+          try {
+            retryErrorData = await retryResponse.json()
+          } catch {
+            // Nếu không phải JSON, bỏ qua
+          }
+          
+          const retryError: any = new Error(`HTTP ${retryResponse.status}`)
+          retryError.response = {
+            status: retryResponse.status,
+            statusText: retryResponse.statusText,
+            data: retryErrorData,
+          }
+          throw retryError
+        } else {
+          // Không có token và nhận 401 - xử lý như public access
+          // Backend có thể cho phép public access nhưng vẫn trả về 401
+          // Frontend sẽ xử lý gracefully bằng cách trả về null
+          return null as T
+        }
       }
     }
 

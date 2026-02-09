@@ -9,7 +9,7 @@ import { ROADMAP_MESSAGES } from '../constants/messages'
 import { mapApiResponseToAssessmentInfo } from '../services/assessmentService'
 import type { AssessmentOverviewApiData } from '../types'
 import { AssessmentOverviewModal } from './AssessmentOverviewModal'
-import { getComments, createComment, updateComment, deleteComment, isCurrentUserComment, getNodeCommentCount, type Comment } from '../services/commentService'
+import { getComments, createComment, updateComment, deleteComment, isCurrentUserComment, type Comment } from '../services/commentService'
 import { STORAGE_KEYS } from '@/shared/constants'
 import { getStorageItem } from '@/shared/utils'
 import EmojiPicker, { type EmojiClickData } from 'emoji-picker-react'
@@ -963,9 +963,15 @@ export function NodeDetailModal({
               <button
                 className="node-detail-modal-assessment-btn"
                 onClick={() => {
+                  if (!isAuthenticated) return
                   // Reset assessment when opening modal to trigger fresh load
                   setAssessment(null)
                   setShowPreAssessment(true)
+                }}
+                disabled={!isAuthenticated}
+                style={{ 
+                  opacity: !isAuthenticated ? 0.5 : 1, 
+                  cursor: !isAuthenticated ? 'not-allowed' : 'pointer' 
                 }}
               >
                 Take Assessment
